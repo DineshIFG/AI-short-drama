@@ -24,8 +24,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -66,7 +66,7 @@ jobs:
   ios:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -82,9 +82,8 @@ jobs:
         run: flutter build ios --config-only --release --no-codesign
       - name: Permissions, network, app name, iOS 15.5
         run: dart run tool/setup_platforms.dart
-      - name: Pods
-        working-directory: mobile_app/ios
-        run: pod install --repo-update
+      - name: Pods (only if a plugin still uses CocoaPods; Flutter uses Swift Package Manager by default)
+        run: if [ -f ios/Podfile ]; then cd ios && pod install --repo-update; fi
       - name: Build (unsigned; Sideloadly signs it)
         run: flutter build ios --release --no-codesign
       - name: Package IPA

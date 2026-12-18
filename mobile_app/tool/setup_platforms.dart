@@ -14,6 +14,7 @@ void main() {
   ok &= _ios();
   ok &= _podfile();
   ok &= _iosDeploymentTarget();
+  ok &= _androidSkipLintVital();
   stdout.writeln(ok ? '\nPlatform setup done.' : '\nPlatform setup finished with warnings (see above).');
 }
 
@@ -109,6 +110,24 @@ bool _ios() {
   } else {
     stdout.writeln('  ios: already set up');
   }
+  return true;
+}
+
+/// Android lint ("lintVital") crashes inside some plugins (image_picker_android) on recent AGP versions.
+/// It only checks plugin source code, so it is skipped for release builds.
+bool _androidSkipLintVital() {
+  const marker = '// ai_short_drama: skip lintVital';
+  final kts = File('android/build.gradle.kts');
+  final groovy = File('android/build.gradle');
+  final file = kts.existsSync() ? kts : groovy;
+  if (!file.existsSync()) return true;
+  final text = file.readAsStringSync();
+  if (text.contains(marker)) return true;
+  final snippet = kts.existsSync()
+      ? '\n$marker\ngradle.taskGraph.whenReady {\n    allTasks.filter { it.name.startsWith("lintVital") }.forEach { it.enabled = false }\n}\n'
+      : '\n$marker\ngradle.taskGraph.whenReady { graph ->\n    graph.allTasks.findAll { it.name.startsWith("lintVital") }.each { it.enabled = false }\n}\n';
+  file.writeAsStringSync(text + snippet);
+  stdout.writeln('  android: release lint (lintVital) disabled');
   return true;
 }
 
