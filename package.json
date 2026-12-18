@@ -1,0 +1,29 @@
+{
+  "name": "ai-short-drama",
+  "version": "0.2.0",
+  "description": "AI short-drama studio: script engine, Google Flow prompt kits, voices and FFmpeg assembly, with a Flutter iOS/Android app",
+  "type": "module",
+  "main": "src/cli.js",
+  "bin": {
+    "studio": "src/cli.js"
+  },
+  "scripts": {
+    "studio": "node src/cli.js",
+    "demo": "node src/cli.js new --series series/deadline-tower.json --premise \"Maya finds out the investor demo tomorrow is fake\" --provider mock",
+    "test": "node --test",
+    "server": "node src/server/index.js",
+    "server:lan": "node src/server/index.js --lan"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
+    "ffmpeg-static": "^5.3.0",
+    "kokoro-js": "^1.2.1",
+    "multer": "^2.5.0",
+    "qrcode-terminal": "^0.12.0",
+    "zod": "^3.23.8"
+  }
+}

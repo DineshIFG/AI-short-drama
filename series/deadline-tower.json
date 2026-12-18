@@ -1,0 +1,86 @@
+{
+  "id": "deadline-tower",
+  "title": "Deadline Tower",
+  "genre": "office drama / thriller",
+  "tone": "tense, witty, cliffhanger every episode",
+  "audience": "18-35, English-speaking, works in tech or corporate jobs",
+  "format": {
+    "aspect_ratio": "9:16",
+    "target_duration_s": 60,
+    "max_video_shots": 3,
+    "language": "en"
+  },
+  "visual_style": "cinematic photoreal, modern Dubai office tower, cool blue night lighting with warm desk lamps, shallow depth of field, 35mm film look",
+  "characters": [
+    {
+      "id": "maya",
+      "name": "Maya",
+      "age": 29,
+      "role": "product lead at a struggling AI startup, the protagonist",
+      "visual": "South Asian woman, late 20s, shoulder-length wavy black hair, sharp dark eyes, thin gold hoop earrings",
+      "wardrobe": "charcoal blazer over a white t-shirt, black trousers",
+      "personality": "smart, stubborn, hides stress with dry humour",
+      "voice": {
+        "elevenlabs_voice_id": "",
+        "description": "warm, low, slightly husky female voice",
+        "kokoro_voice": "af_heart"
+      }
+    },
+    {
+      "id": "ravi",
+      "name": "Ravi",
+      "age": 31,
+      "role": "senior developer, Maya's loyal friend",
+      "visual": "Sri Lankan man, early 30s, short curly hair, trimmed beard, round black glasses",
+      "wardrobe": "grey hoodie, dark jeans, white sneakers",
+      "personality": "nervous, funny, brilliant under pressure",
+      "voice": {
+        "elevenlabs_voice_id": "",
+        "description": "fast, light, friendly male voice",
+        "kokoro_voice": "am_puck"
+      }
+    },
+    {
+      "id": "omar",
+      "name": "Omar",
+      "age": 45,
+      "role": "charismatic CEO with secrets",
+      "visual": "Middle Eastern man, mid 40s, neatly styled salt-and-pepper hair, clean-shaven, silver watch",
+      "wardrobe": "tailored navy suit, open-collar white shirt",
+      "personality": "charming in public, cold in private",
+      "voice": {
+        "elevenlabs_voice_id": "",
+        "description": "smooth, deep, controlled male voice",
+        "kokoro_voice": "bm_george"
+      }
+    }
+  ],
+  "locations": [
+    {
+      "id": "open_office",
+      "name": "Open office floor",
+      "visual": "open-plan office on the 40th floor, rows of desks with monitors, floor-to-ceiling windows showing the Dubai skyline at night"
+    },
+    {
+      "id": "ceo_office",
+      "name": "CEO office",
+      "visual": "glass-walled corner office, dark wood desk, city lights behind, minimalist decor"
+    },
+    {
+      "id": "server_room",
+      "name": "Server room",
+      "visual": "narrow server room with blinking blue rack lights, cold air haze, cables overhead"
+    },
+    {
+      "id": "elevator",
+      "name": "Elevator",
+      "visual": "mirrored steel elevator interior, soft white ceiling light, floor number display"
+    }
+  ],
+  "rules": [
+    "No real people, brands or companies.",
+    "No graphic violence; tension comes from secrets and deadlines.",
+    "Every episode ends on a cliffhanger line or image."
+  ],
+  "narrator_voice": "am_michael"
+}

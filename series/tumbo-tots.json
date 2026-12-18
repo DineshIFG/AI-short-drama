@@ -1,0 +1,71 @@
+{
+  "id": "tumbo-tots",
+  "title": "Tumbo Tots",
+  "genre": "kids animated stories and early learning",
+  "tone": "warm, gentle, playful, always a happy ending and one simple lesson",
+  "audience": "children aged 2-6 and their parents, English",
+  "format": {
+    "aspect_ratio": "9:16",
+    "target_duration_s": 60,
+    "max_video_shots": 3,
+    "language": "en",
+    "ending": "lesson"
+  },
+  "visual_style": "bright colorful 3D animated cartoon for young children, soft rounded shapes, big expressive eyes, warm sunny lighting, pastel colors, clean simple backgrounds, gentle and friendly",
+  "characters": [
+    {
+      "id": "tumbo",
+      "name": "Tumbo",
+      "age": 4,
+      "role": "a curious, kind little baby elephant, the hero of every story",
+      "visual": "small round baby elephant, soft light-grey skin with rosy pink cheeks, big shiny dark eyes, large floppy ears with pink insides, short curled trunk",
+      "wardrobe": "a small bright yellow scarf around his neck",
+      "personality": "curious, kind, a little shy at first, always learns something",
+      "voice": { "kokoro_voice": "am_puck", "description": "light, friendly, playful voice" }
+    },
+    {
+      "id": "lulu",
+      "name": "Lulu",
+      "age": 4,
+      "role": "Tumbo's best friend, a cheerful little bunny",
+      "visual": "small white bunny with soft fluffy fur, long ears with pink insides, big blue eyes, tiny pink nose",
+      "wardrobe": "a light blue bow on one ear",
+      "personality": "cheerful, chatty, sometimes impatient",
+      "voice": { "kokoro_voice": "af_sky", "description": "bright, cheerful voice" }
+    },
+    {
+      "id": "pip",
+      "name": "Pip",
+      "age": 3,
+      "role": "a tiny brave chick who loves counting and asking questions",
+      "visual": "tiny round fluffy yellow chick, small orange beak, big round black eyes, tiny orange feet",
+      "wardrobe": "a small green leaf hat",
+      "personality": "excited, curious, loves numbers",
+      "voice": { "kokoro_voice": "af_nicole", "description": "small, excited voice" }
+    },
+    {
+      "id": "dr_hoot",
+      "name": "Dr. Hoot",
+      "age": 50,
+      "role": "the gentle forest doctor, a wise old owl",
+      "visual": "round brown owl with soft cream chest feathers, big gentle amber eyes, small round glasses",
+      "wardrobe": "a white doctor's coat and a silver stethoscope",
+      "personality": "calm, patient, kind, explains things simply",
+      "voice": { "kokoro_voice": "bm_george", "description": "calm, warm, older voice" }
+    }
+  ],
+  "locations": [
+    { "id": "meadow", "name": "Sunny meadow", "visual": "bright green meadow full of colorful flowers, butterflies, a big friendly tree, blue sky with fluffy white clouds" },
+    { "id": "forest_path", "name": "Forest path", "visual": "gentle forest path with tall rounded trees, mushrooms, soft light through the leaves" },
+    { "id": "tumbo_home", "name": "Tumbo's home", "visual": "cozy round treehouse home with a round door, soft cushions, warm lamp light, toys on the floor" },
+    { "id": "riverbank", "name": "Riverbank", "visual": "sparkling blue river with smooth stones, lily pads, little fish, reeds and flowers on the bank" },
+    { "id": "clinic", "name": "Dr. Hoot's clinic", "visual": "small bright forest clinic inside a big tree, wooden shelves with colorful jars, a soft chair, a height chart with animal pictures" }
+  ],
+  "rules": [
+    "Safe for young children: nothing scary, no violence, no danger that is not solved kindly.",
+    "Very simple English words and short sentences.",
+    "Every episode teaches one simple, positive lesson and ends happily.",
+    "No real brands, people or copyrighted characters."
+  ],
+  "narrator_voice": "af_heart"
+}
