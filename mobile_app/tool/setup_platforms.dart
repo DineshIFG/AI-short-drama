@@ -13,6 +13,7 @@ void main() {
   ok &= _android();
   ok &= _ios();
   ok &= _podfile();
+  ok &= _iosDeploymentTarget();
   stdout.writeln(ok ? '\nPlatform setup done.' : '\nPlatform setup finished with warnings (see above).');
 }
 
@@ -107,6 +108,19 @@ bool _ios() {
     stdout.writeln('  ios: Info.plist updated');
   } else {
     stdout.writeln('  ios: already set up');
+  }
+  return true;
+}
+
+/// The Runner target must not be older than the plugins (mobile_scanner).
+bool _iosDeploymentTarget() {
+  final f = File('ios/Runner.xcodeproj/project.pbxproj');
+  if (!f.existsSync()) return true;
+  final text = f.readAsStringSync();
+  final updated = text.replaceAll(RegExp(r'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;'), 'IPHONEOS_DEPLOYMENT_TARGET = 15.5;');
+  if (updated != text) {
+    f.writeAsStringSync(updated);
+    stdout.writeln('  ios: deployment target set to 15.5');
   }
   return true;
 }

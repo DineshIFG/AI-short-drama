@@ -1,0 +1,103 @@
+# Builds the phone app in the cloud:
+#   - AI-Short-Drama.ipa  -> iPhone, install with Sideloadly (it signs the app with your Apple ID)
+#   - app-release.apk     -> Android, install directly
+#   - app-release.aab     -> Google Play upload only (cannot be installed directly)
+# Run it from GitHub: Actions > Build mobile app > Run workflow. Files are under "Artifacts" of the run.
+# Pushing a tag like v1.0.1 also publishes them as a GitHub Release.
+name: Build mobile app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile_app/**', '.github/workflows/mobile.yml']
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: mobile_app
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create platform folders
+        run: flutter create --org com.dineshifg --project-name ai_short_drama --platforms=android,ios .
+      - run: flutter pub get
+      - name: Permissions, network, app name
+        run: dart run tool/setup_platforms.dart
+      - name: Icon and splash
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+      - name: Analyze (errors only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - name: Build APK and AAB
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            mobile_app/build/app/outputs/flutter-apk/app-release.apk
+            mobile_app/build/app/outputs/bundle/release/app-release.aab
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            mobile_app/build/app/outputs/flutter-apk/app-release.apk
+            mobile_app/build/app/outputs/bundle/release/app-release.aab
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Create platform folders
+        run: flutter create --org com.dineshifg --project-name ai_short_drama --platforms=android,ios .
+      - run: flutter pub get
+      - name: Icon and splash
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+      - name: Generate the Xcode config and Podfile
+        run: flutter build ios --config-only --release --no-codesign
+      - name: Permissions, network, app name, iOS 15.5
+        run: dart run tool/setup_platforms.dart
+      - name: Pods
+        working-directory: mobile_app/ios
+        run: pod install --repo-update
+      - name: Build (unsigned; Sideloadly signs it)
+        run: flutter build ios --release --no-codesign
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr AI-Short-Drama.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: mobile_app/AI-Short-Drama.ipa
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: mobile_app/AI-Short-Drama.ipa
