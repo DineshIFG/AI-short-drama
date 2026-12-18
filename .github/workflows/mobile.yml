@@ -2,8 +2,9 @@
 #   - AI-Short-Drama.ipa  -> iPhone, install with Sideloadly (it signs the app with your Apple ID)
 #   - app-release.apk     -> Android, install directly
 #   - app-release.aab     -> Google Play upload only (cannot be installed directly)
-# Run it from GitHub: Actions > Build mobile app > Run workflow. Files are under "Artifacts" of the run.
-# Pushing a tag like v1.0.1 also publishes them as a GitHub Release.
+# Runs on every push to main that changes the app (or by hand: Actions > Build mobile app > Run workflow).
+# Every successful build is published as a GitHub Release "AI Short Drama 1.0.<run>" with the three files,
+# so you can download the IPA / APK straight from the Releases page on your phone or PC.
 name: Build mobile app
 
 on:
@@ -11,7 +12,6 @@ on:
   push:
     branches: [main]
     paths: ['mobile_app/**', '.github/workflows/mobile.yml']
-    tags: ['v*']
 
 permissions:
   contents: write
@@ -55,13 +55,6 @@ jobs:
           path: |
             mobile_app/build/app/outputs/flutter-apk/app-release.apk
             mobile_app/build/app/outputs/bundle/release/app-release.aab
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            mobile_app/build/app/outputs/flutter-apk/app-release.apk
-            mobile_app/build/app/outputs/bundle/release/app-release.aab
 
   ios:
     runs-on: macos-latest
@@ -95,8 +88,30 @@ jobs:
         with:
           name: ios-ipa
           path: mobile_app/AI-Short-Drama.ipa
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  release:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: mobile_app/AI-Short-Drama.ipa
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: AI Short Drama 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            - **AI-Short-Drama.ipa** - iPhone: install with Sideloadly (sign in with your Apple ID).
+            - **app-release.apk** - Android: open it on the phone to install.
+            - **app-release.aab** - only for uploading to Google Play.
+          files: |
+            dist/**/AI-Short-Drama.ipa
+            dist/**/app-release.apk
+            dist/**/app-release.aab
