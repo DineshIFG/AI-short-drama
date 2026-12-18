@@ -23,6 +23,7 @@ abstract class StudioRepository {
   Future<void> updateSeries(
     String seriesId, {
     Production? production,
+    bool? omniForTalking,
     int? targetSeconds,
     String? language,
     String? characterId,
@@ -61,6 +62,10 @@ abstract class StudioRepository {
     bool captions = true,
     bool clipAudio = true,
   });
+
+  Future<List<Compilation>> listCompilations(String seriesId);
+  Future<Job> createCompilation(String seriesId, List<String> episodeIds, {required String title, required bool vertical, required bool landscape});
+  Future<List<Compilation>> deleteCompilation(String seriesId, String name);
 
   Future<Job> getJob(String jobId);
 }

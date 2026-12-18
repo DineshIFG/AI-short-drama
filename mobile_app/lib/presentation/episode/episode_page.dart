@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/media_actions.dart';
 import '../../domain/entities/episode.dart';
+import '../../core/storage/credit_store.dart';
 import '../../domain/repositories/studio_repository.dart';
 import '../common/widgets.dart';
 import '../series/series_list_cubit.dart' show LoadStatus;
@@ -22,7 +23,7 @@ class EpisodePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocProvider(
-        create: (ctx) => EpisodeCubit(ctx.read<StudioRepository>(), seriesId, episodeId)..load(),
+        create: (ctx) => EpisodeCubit(ctx.read<StudioRepository>(), seriesId, episodeId, credits: ctx.read<CreditStore>())..load(),
         child: const _EpisodeView(),
       );
 }

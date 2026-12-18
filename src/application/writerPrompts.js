@@ -23,6 +23,22 @@ function bibleForWriter(series) {
   };
 }
 
+/** Long episodes (90 s+) need a real dramatic arc to keep people watching to the end. */
+function dramaStructure(series) {
+  const target = series.format.target_duration_s;
+  if (target < 90 || series.format.ending === 'lesson') return '';
+  const min = (target / 60).toFixed(target % 60 ? 1 : 0);
+  return `- This is a ${min}-minute drama. Viewers stay only if every 20-30 seconds something changes. Build it like this:
+  1. Hook (first 3 s): a shocking image or line that raises a question.
+  2. Setup: who wants what, and what they will lose (stakes) - fast, no slow introductions.
+  3. Escalation: at least two reversals (a secret, a lie exposed, a betrayal, a deadline).
+  4. Midpoint twist around the middle that changes what the viewer believed.
+  5. Darkest moment: the main character is cornered.
+  6. Ending: a SHOCKING reveal or cliffhanger that recontextualises the whole episode and makes the viewer
+     desperate for the next part. Plant a small clue for it early in the episode.
+- Use 5 to 9 scenes. Keep the cast to the characters in the bible.`;
+}
+
 export function outlinePrompt({ series, premise, previousEpisodes }) {
   const target = series.format.target_duration_s;
   const maxScenes = Math.max(2, Math.ceil(target / 12));
@@ -45,6 +61,7 @@ ${premise}
 TASK: Write the episode outline for a ${target}-second vertical episode.
 - 2 to ${maxScenes} scenes. Each scene must turn the emotion (something changes).
 - "hook": what the viewer sees/hears in the first 3 seconds. It must create a question.
+${dramaStructure(series)}
 ${
     series.format.ending === 'lesson'
       ? `- "cliffhanger": here it means the ENDING: a warm, simple closing line that states the lesson in words a young child understands

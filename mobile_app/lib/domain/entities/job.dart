@@ -27,6 +27,7 @@ class Job extends Equatable {
         'generate' => 'Writing the episode',
         'voices' => 'Recording voices',
         'assemble' => 'Rendering the video',
+        'compile' => 'Making the full story',
         _ => type,
       };
 

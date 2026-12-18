@@ -45,6 +45,8 @@ export const SeriesSchema = z.object({
     // stills   = AI images + camera motion + local voices (cheapest, no lip sync)
     // ai_video = every shot is a real AI video clip with native dialogue and lip sync (Google Flow: Veo / Omni)
     production: z.enum(['stills', 'ai_video']).default('stills'),
+    // lite = every clip on Veo 3.1 Lite (10 credits, speaks with lip sync); auto = Omni Flash (50) for talking shots
+    flow_model: z.enum(['lite', 'auto']).default('lite'),
   }),
   visual_style: z.string().min(10),
   characters: z.array(CharacterSchema).min(1),

@@ -6,8 +6,9 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import { listSeriesFiles, loadEpisodeDir, parseSeries, NotFoundError, ValidationError } from '../application/loaders.js';
-import { buildShotPrompts, renderPromptsMarkdown, flowCreditsEstimate, FLOW_MODELS } from '../application/buildPrompts.js';
+import { buildShotPrompts, renderPromptsMarkdown, flowCreditsEstimate, FLOW_MODELS, RETRY_FACTOR } from '../application/buildPrompts.js';
 import { generateSeries } from '../application/generateSeries.js';
+import { compileEpisodes, listCompilations, compilationsDir } from '../application/compileEpisodes.js';
 import { buildRefPrompt, buildShotImagePrompt, findReferenceImages, REF_VIEWS, seriesRefsDir } from '../application/generateImages.js';
 import { generateEpisode } from '../application/generateEpisode.js';
 import { generateVoices } from '../application/generateVoices.js';
@@ -135,6 +136,7 @@ export function createApp({ config, seriesDir, webDir, token = null, log = conso
     audience: series.audience || '',
     targetSeconds: series.format.target_duration_s,
     production: series.format.production,
+    flowModel: series.format.flow_model,
     language: series.format.language,
     ending: series.format.ending,
     visualStyle: series.visual_style,
@@ -222,6 +224,7 @@ export function createApp({ config, seriesDir, webDir, token = null, log = conso
           talking: p.flow.talking,
           prompt: p.flow.prompt,
           tip: p.flow.tip,
+          continuesFrom: p.flow.continues_from,
           speakers: p.flow.speakers.map((sp) => ({ characterId: sp.character_id, name: sp.name, flowVoice: sp.flow_voice, description: sp.description })),
         },
         referenceImages: refs,
@@ -238,7 +241,7 @@ export function createApp({ config, seriesDir, webDir, token = null, log = conso
     return {
       summary: episodeSummary(sid, eid),
       series: seriesView(ep.series),
-      flowCredits: { total: flowCreditsEstimate(prompts), remaining: creditsLeft, models: FLOW_MODELS },
+      flowCredits: { total: flowCreditsEstimate(prompts), remaining: creditsLeft, withRetries: Math.ceil(flowCreditsEstimate(prompts) * RETRY_FACTOR), models: FLOW_MODELS },
       outline: ep.outline,
       screenplay: ep.screenplay,
       characters: ep.series.characters.map((c) => characterView(ep.series, c)),
@@ -333,6 +336,7 @@ export function createApp({ config, seriesDir, webDir, token = null, log = conso
     const b = req.body || {};
     raw.format = raw.format || {};
     if (b.production !== undefined) raw.format.production = b.production;
+    if (b.flowModel !== undefined) raw.format.flow_model = b.flowModel;
     if (b.targetSeconds !== undefined) raw.format.target_duration_s = Number(b.targetSeconds);
     if (b.language !== undefined) raw.format.language = String(b.language);
     if (b.ending !== undefined) raw.format.ending = b.ending;
@@ -390,6 +394,42 @@ export function createApp({ config, seriesDir, webDir, token = null, log = conso
   }));
 
   app.get('/api/series/:sid/episodes/:eid', route((req, res) => res.json(episodeDetail(req.params.sid, req.params.eid))));
+
+  // ---------- full story compilations (several episodes -> one long video) ----------
+  const compilationView = (c) => ({ name: c.name, url: mediaUrl(c.file), bytes: c.bytes, createdAt: c.createdAt, orientation: c.orientation });
+
+  app.get('/api/series/:sid/compilations', route((req, res) => {
+    const { series } = seriesEntry(req.params.sid);
+    res.json(listCompilations(config.outputDir, series.id).map(compilationView));
+  }));
+
+  app.post('/api/series/:sid/compilations', route((req, res) => {
+    const { series } = seriesEntry(req.params.sid);
+    const ids = Array.isArray(req.body?.episodeIds) ? req.body.episodeIds : [];
+    if (ids.length < 2) throw new HttpError(400, 'pick at least 2 episodes');
+    const dirs = ids.map((eid) => episodeDirOf(series.id, eid));
+    const formats = ['vertical', 'landscape'].filter((f) => (req.body?.formats ?? ['vertical', 'landscape']).includes(f));
+    if (!formats.length) throw new HttpError(400, 'formats must include vertical and/or landscape');
+    const title = String(req.body?.title || '').slice(0, 80);
+    const job = jobs.start({
+      type: 'compile',
+      key: `${series.id}/compile`,
+      run: async (jlog) => {
+        const r = await compileEpisodes({ episodeDirs: dirs, outputDir: config.outputDir, seriesId: series.id, title, formats, log: jlog });
+        return { files: r.files.map((f) => path.basename(f)) };
+      },
+    });
+    res.status(202).json(jobView(job));
+  }));
+
+  app.delete('/api/series/:sid/compilations/:name', route((req, res) => {
+    const { series } = seriesEntry(req.params.sid);
+    const name = req.params.name;
+    if (!/^[A-Za-z0-9_-]+\.mp4$/.test(name)) throw new HttpError(400, 'invalid name');
+    const file = path.join(compilationsDir(config.outputDir, series.id), name);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    res.json(listCompilations(config.outputDir, series.id).map(compilationView));
+  }));
 
   // "Delete" moves the folder to output/<series>/.trash so nothing is lost by a mis-tap.
   app.delete('/api/series/:sid/episodes/:eid', route((req, res) => {

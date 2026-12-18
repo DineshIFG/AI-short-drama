@@ -28,7 +28,7 @@ async function withServer(opts, fn) {
 }
 
 async function waitJob(base, job) {
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 6000; i++) {
     const j = await (await fetch(`${base}/api/jobs/${job.id}`)).json();
     if (j.status !== 'running') return j;
     await new Promise((r) => setTimeout(r, 100));
@@ -38,7 +38,7 @@ async function waitJob(base, job) {
 
 const json = (body) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-test('ai_video: new series from idea, episode, Flow kit, clip with sound, assemble', { timeout: 120000 }, async () => {
+test('ai_video: new series from idea, episode, Flow kit, clip with sound, assemble', { timeout: 900000 }, async () => {
   await withServer({}, async ({ base, tmp }) => {
     // 1) series from an idea
     let job = await (await fetch(`${base}/api/series`, json({ idea: 'A Colombo office romance with a secret', production: 'ai_video', targetSeconds: 60 }))).json();
@@ -62,7 +62,8 @@ test('ai_video: new series from idea, episode, Flow kit, clip with sound, assemb
     assert.ok(ep.shots.every((s) => s.kind === 'video'));
     const talking = ep.shots.find((s) => s.flow.talking);
     assert.ok(talking, 'a talking shot');
-    assert.equal(talking.flow.model, 'omni-flash-1.2');
+    assert.equal(talking.flow.model, 'veo-3.1-lite', 'Lite by default (cheapest)');
+    assert.equal(ep.flowCredits.withRetries, Math.ceil(ep.flowCredits.total * 1.5));
     assert.match(talking.flow.prompt, /says: "/);
     assert.ok(!/\[whispers\]/.test(talking.flow.prompt), 'audio tags are stripped');
     assert.ok(ep.flowCredits.total > 0 && ep.flowCredits.remaining === ep.flowCredits.total);
@@ -90,10 +91,33 @@ test('ai_video: new series from idea, episode, Flow kit, clip with sound, assemb
     assert.equal(job.result.clipSoundShots, ep.shots.length);
     assert.ok(Math.abs(job.result.seconds - ep.shots.length * 6) < 0.5);
 
-    // 6) delete moves to trash
+    // 6) Omni for talking shots when the series asks for it
+    await fetch(`${base}/api/series/${sid}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ flowModel: 'auto' }) });
+    const ep2 = await (await fetch(`${base}/api/series/${sid}/episodes/${eid}`)).json();
+    assert.equal(ep2.shots.find((s) => s.id === talking.id).flow.model, 'omni-flash-1.2');
+
+    // 7) full story: a second episode, render it, join both (vertical + landscape)
+    let job2 = await (await fetch(`${base}/api/series/${sid}/episodes`, json({ premise: 'Nila confronts Kasun about the letter' }))).json();
+    job2 = await waitJob(base, job2);
+    const eid2 = job2.result.episodeId;
+    const ep3 = await (await fetch(`${base}/api/series/${sid}/episodes/${eid2}`)).json();
+    for (const s of ep3.shots) {
+      const form = new FormData();
+      form.append('file', new Blob([fs.readFileSync(clip)]), 'clip.mp4');
+      await fetch(`${base}/api/series/${sid}/episodes/${eid2}/shots/${s.id}/video`, { method: 'POST', body: form });
+    }
+    job2 = await waitJob(base, await (await fetch(`${base}/api/series/${sid}/episodes/${eid2}/assemble`, json({ captions: false }))).json());
+    assert.equal(job2.status, 'done', job2.error);
+    let cjob = await (await fetch(`${base}/api/series/${sid}/compilations`, json({ episodeIds: [eid, eid2], title: 'Full story 1' }))).json();
+    cjob = await waitJob(base, cjob);
+    assert.equal(cjob.status, 'done', cjob.error);
+    const list = await (await fetch(`${base}/api/series/${sid}/compilations`)).json();
+    assert.deepEqual(list.map((c) => c.orientation).sort(), ['landscape', 'vertical']);
+
+    // 8) delete moves to trash
     const del = await fetch(`${base}/api/series/${sid}/episodes/${eid}`, { method: 'DELETE' });
     assert.equal(del.status, 200);
-    assert.equal((await (await fetch(`${base}/api/series/${sid}`)).json()).episodes.length, 0);
+    assert.equal((await (await fetch(`${base}/api/series/${sid}`)).json()).episodes.length, 1);
   });
 });
 

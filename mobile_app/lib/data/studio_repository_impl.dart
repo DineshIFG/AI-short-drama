@@ -40,9 +40,10 @@ class StudioRepositoryImpl implements StudioRepository {
 
   @override
   Future<void> updateSeries(String seriesId,
-      {Production? production, int? targetSeconds, String? language, String? characterId, String? flowVoice}) async {
+      {Production? production, bool? omniForTalking, int? targetSeconds, String? language, String? characterId, String? flowVoice}) async {
     await _api.patch(_series(seriesId), {
       if (production != null) 'production': productionToJson(production),
+      if (omniForTalking != null) 'flowModel': omniForTalking ? 'auto' : 'lite',
       if (targetSeconds != null) 'targetSeconds': targetSeconds,
       if (language != null) 'language': language,
       if (characterId != null && flowVoice != null)
@@ -115,6 +116,25 @@ class StudioRepositoryImpl implements StudioRepository {
         'captions': captions,
         'clipAudio': clipAudio,
       })));
+
+  List<Compilation> _compilations(dynamic data) =>
+      (data is List ? data : const []).whereType<Map>().map((c) => CompilationMapper.compilation(Json.from(c))).toList();
+
+  @override
+  Future<List<Compilation>> listCompilations(String seriesId) async => _compilations(await _api.get('${_series(seriesId)}/compilations'));
+
+  @override
+  Future<Job> createCompilation(String seriesId, List<String> episodeIds,
+          {required String title, required bool vertical, required bool landscape}) async =>
+      JobMapper.job(_map(await _api.post('${_series(seriesId)}/compilations', {
+        'episodeIds': episodeIds,
+        'title': title,
+        'formats': [if (vertical) 'vertical', if (landscape) 'landscape'],
+      })));
+
+  @override
+  Future<List<Compilation>> deleteCompilation(String seriesId, String name) async =>
+      _compilations(await _api.delete('${_series(seriesId)}/compilations/${Uri.encodeComponent(name)}'));
 
   @override
   Future<Job> getJob(String jobId) async => JobMapper.job(_map(await _api.get('/api/jobs/$jobId')));

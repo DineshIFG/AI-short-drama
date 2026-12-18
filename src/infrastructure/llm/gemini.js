@@ -92,7 +92,7 @@ export function createGeminiProvider({
 
   return {
     name: `gemini:${models.join('>')}`,
-    async complete({ system, messages, maxTokens = 8192 }) {
+    async complete({ system, messages, maxTokens = 16384 }) {
       let lastError;
       for (const m of models) {
         try {

@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/storage/credit_store.dart';
 import '../../core/utils/media_actions.dart';
 import '../../domain/entities/episode.dart';
 import '../../domain/entities/job.dart';
@@ -60,9 +61,12 @@ class EpisodeCubit extends Cubit<EpisodeState> {
   final StudioRepository _repo;
   final String seriesId;
   final String episodeId;
+  final CreditStore? _credits;
   late final JobPoller _poller = JobPoller(_repo);
 
-  EpisodeCubit(this._repo, this.seriesId, this.episodeId) : super(const EpisodeState());
+  EpisodeCubit(this._repo, this.seriesId, this.episodeId, {CreditStore? credits})
+      : _credits = credits,
+        super(const EpisodeState());
 
   Future<void> load({bool silent = false}) async {
     if (!silent) emit(state.copyWith(status: LoadStatus.loading));
@@ -97,11 +101,17 @@ class EpisodeCubit extends Cubit<EpisodeState> {
   Future<void> pickAndUpload(String shotId, ShotMedia media) async {
     final path = media == ShotMedia.image ? await pickImageFromGallery() : await pickVideoFromGallery();
     if (path == null) return;
-    await _act(
+    int credits = 0;
+    for (final s in state.detail?.shots ?? const <Shot>[]) {
+      if (s.id == shotId && !s.hasVideo) credits = s.flow.credits; // replacing a clip is not counted twice
+    }
+    final ok = await _act(
       '$shotId:${media.name}',
       () => _repo.uploadShotMedia(seriesId, episodeId, shotId, media, path),
       success: media == ShotMedia.video ? '$shotId clip added' : '$shotId image added',
     );
+    final isAiVideo = state.detail?.isAiVideo ?? false;
+    if (ok && media == ShotMedia.video && isAiVideo && credits > 0) await _credits?.addUsed(credits);
   }
 
   Future<void> deleteShotMedia(String shotId, ShotMedia media) => _act(

@@ -256,6 +256,10 @@ class _FlowKitCard extends StatelessWidget {
           Pill('${f.seconds}s', color: AppColors.violet),
           const SizedBox(width: 6),
           Pill('${f.credits} credits', color: AppColors.orange, icon: Icons.toll_rounded),
+          if (f.continuesFrom != null) ...[
+            const SizedBox(width: 6),
+            Pill('Extend ${f.continuesFrom}', color: AppColors.green, icon: Icons.linear_scale_rounded),
+          ],
           const Spacer(),
           if (s.hasVideo) const Icon(Icons.check_circle_rounded, color: AppColors.green),
         ]),

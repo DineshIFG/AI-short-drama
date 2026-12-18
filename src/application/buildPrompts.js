@@ -97,7 +97,7 @@ export function buildShotPrompts({ series, screenplay, shotList }) {
     ]);
 
     const dialogueLines = shot.line_ids.map((id) => lines.get(id)).filter(Boolean);
-    const flow = buildFlowKit({ series, shot, scene, loc, visible, dialogueLines, chars, stillsPrompt: null });
+    const flow = buildFlowKit({ series, shot, scene, loc, visible, dialogueLines, chars, previous: shotList.shots[index - 1] });
 
     // Every shot gets a video prompt: any still can be animated in an image-to-video tool
     // (Kling, Flow/Veo, Dreamina...). Free tools make 5 s clips, so stills ask for 5 s.
@@ -157,10 +157,10 @@ export function buildShotPrompts({ series, screenplay, shotList }) {
  * Copy-paste kit for Google Flow: one prompt that carries the scene, the characters' looks,
  * the action and the exact dialogue (Veo / Omni speak it with lip sync), plus model + credits.
  */
-export function buildFlowKit({ series, shot, scene, loc, visible, dialogueLines, chars }) {
+export function buildFlowKit({ series, shot, scene, loc, visible, dialogueLines, chars, previous }) {
   const isInsert = shot.shot_size === 'insert';
   const talking = dialogueLines.some((l) => l.character_id !== NARRATOR && shot.characters.includes(l.character_id));
-  const modelId = talking ? 'omni-flash-1.2' : 'veo-3.1-lite';
+  const modelId = talking && series.format.flow_model === 'auto' ? 'omni-flash-1.2' : 'veo-3.1-lite';
   const model = FLOW_MODELS[modelId];
   const speech = dialogueLines.reduce((s, l) => s + estimateSpeechSeconds(cleanSpeechText(l.text)), 0);
   const seconds = flowClipLength(Math.max(shot.duration_s, Math.ceil(speech + 1)));
@@ -200,17 +200,29 @@ export function buildFlowKit({ series, shot, scene, loc, visible, dialogueLines,
     .filter(Boolean)
     .map((c) => ({ character_id: c.id, name: c.name, flow_voice: c.voice?.flow_voice || '', description: voiceOf(c) }));
 
-  const tip = talking
-    ? `Use ${model.label} with Ingredients: add ${visible.map((c) => c.name).join(' and ')}'s reference image(s) and pick the same preset voice for each character every episode.`
-    : `Use ${model.label}. If this shot has an image, use Frames to Video with it as the first frame so the characters match.`;
+  const sameCast = (a, b) => a.length === b.length && a.every((c) => b.includes(c));
+  const continues =
+    previous && previous.scene_id === shot.scene_id && shot.transition_in === 'cut' && previous.shot_size === shot.shot_size && sameCast(previous.characters, shot.characters);
+  const tips = [];
+  if (modelId === 'omni-flash-1.2') {
+    tips.push(`Use ${model.label} with Ingredients: add ${visible.map((c) => c.name).join(' and ')}'s reference image(s) and pick the same preset voice for each character every episode.`);
+  } else if (talking) {
+    tips.push(`Use ${model.label} with Frames to Video: the shot image (or ${visible.map((c) => c.name).join(' / ')}'s photo) as the first frame. Veo speaks the line itself with lip sync; the voice is described in the prompt so it stays similar.`);
+  } else {
+    tips.push(`Use ${model.label}. If this shot has an image, use Frames to Video with it as the first frame so the characters match.`);
+  }
+  if (continues) tips.push(`This shot continues ${previous.id}: in Flow you can Extend ${previous.id}'s clip instead of starting a new one (smoother, same credits).`);
 
-  return { model: modelId, model_label: model.label, credits: model.credits, seconds, talking, prompt, speakers, tip };
+  return { model: modelId, model_label: model.label, credits: model.credits, seconds, talking, prompt, speakers, tip: tips.join(' '), continues_from: continues ? previous.id : null };
 }
 
 /** Flow credits an episode needs (every shot one clip). */
 export function flowCreditsEstimate(prompts) {
   return prompts.reduce((sum, p) => sum + (p.flow?.credits ?? 0), 0);
 }
+
+/** About 1 in 2 clips needs a second try: plan with 1.5x. */
+export const RETRY_FACTOR = 1.5;
 
 export function renderPromptsMarkdown({ series, outline, prompts }) {
   const out = [];

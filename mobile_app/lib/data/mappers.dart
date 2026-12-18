@@ -58,6 +58,7 @@ class SeriesMapper {
         audience: _s(j['audience']),
         targetSeconds: _i(j['targetSeconds']),
         production: productionFrom(_s(j['production'])),
+        omniForTalking: _s(j['flowModel']) == 'auto',
         language: _s(j['language']).isEmpty ? 'en' : _s(j['language']),
         ending: _s(j['ending']),
         visualStyle: _s(j['visualStyle']),
@@ -89,6 +90,7 @@ class EpisodeMapper {
         talking: j['talking'] == true,
         prompt: _s(j['prompt']),
         tip: _s(j['tip']),
+        continuesFrom: _opt(j['continuesFrom']),
         speakers: _list(j['speakers'])
             .map((s) => FlowSpeaker(
                   characterId: _s(s['characterId']),
@@ -143,7 +145,7 @@ class EpisodeMapper {
       summary: summary(_obj(j['summary'])),
       seriesTitle: _s(series['title']),
       production: productionFrom(_s(series['production'])),
-      flowCredits: FlowCredits(total: _i(credits['total']), remaining: _i(credits['remaining'])),
+      flowCredits: FlowCredits(total: _i(credits['total']), remaining: _i(credits['remaining']), withRetries: _i(credits['withRetries'])),
       outline: Outline(
         title: _s(outline['title']),
         logline: _s(outline['logline']),
@@ -170,6 +172,16 @@ class EpisodeMapper {
       cameraMoves: _strings(options['cameraMoves']),
     );
   }
+}
+
+class CompilationMapper {
+  static Compilation compilation(Json j) => Compilation(
+        name: _s(j['name']),
+        url: _s(j['url']),
+        bytes: _i(j['bytes']),
+        createdAt: DateTime.tryParse(_s(j['createdAt'])) ?? DateTime.now(),
+        landscape: _s(j['orientation']) == 'landscape',
+      );
 }
 
 class JobMapper {

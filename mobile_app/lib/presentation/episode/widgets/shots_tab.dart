@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/entities/episode.dart';
+import '../../common/credit_budget.dart';
 import '../../common/widgets.dart';
 import '../episode_cubit.dart';
 import '../shot_page.dart';
@@ -27,6 +28,13 @@ class ShotsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
       children: [
+        if (d.isAiVideo) ...[
+          CreditBudgetCard(
+            episodeCredits: d.flowCredits.withRetries,
+            episodeRemaining: (d.flowCredits.remaining * 1.5).ceil(),
+          ),
+          const SizedBox(height: 12),
+        ],
         Panel(
           borderGradient: AppColors.brandGradient,
           onTap: next == -1 ? null : () => _open(context, next),

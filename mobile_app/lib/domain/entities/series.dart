@@ -136,6 +136,7 @@ class SeriesDetail extends Equatable {
   final String audience;
   final int targetSeconds;
   final Production production;
+  final bool omniForTalking; // flow_model "auto"
   final String language;
   final String ending;
   final String visualStyle;
@@ -151,6 +152,7 @@ class SeriesDetail extends Equatable {
     required this.audience,
     required this.targetSeconds,
     required this.production,
+    required this.omniForTalking,
     required this.language,
     required this.ending,
     required this.visualStyle,
@@ -160,7 +162,7 @@ class SeriesDetail extends Equatable {
   });
 
   @override
-  List<Object?> get props => [id, title, production, targetSeconds, language, characters, episodes];
+  List<Object?> get props => [id, title, production, omniForTalking, targetSeconds, language, characters, episodes];
 }
 
 /// Options for "New series".
@@ -180,4 +182,20 @@ class NewSeriesRequest {
     required this.ending,
     required this.audience,
   });
+}
+
+/// A "full story": several rendered episodes joined into one long video.
+class Compilation extends Equatable {
+  final String name;
+  final String url;
+  final int bytes;
+  final DateTime createdAt;
+  final bool landscape;
+
+  const Compilation({required this.name, required this.url, required this.bytes, required this.createdAt, required this.landscape});
+
+  String get sizeLabel => '${(bytes / 1048576).toStringAsFixed(bytes > 104857600 ? 0 : 1)} MB';
+
+  @override
+  List<Object?> get props => [name, url];
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/storage/credit_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/media_actions.dart';
 import '../common/widgets.dart';
@@ -64,6 +65,8 @@ class SettingsPage extends StatelessWidget {
                   ]),
                 ]),
               ),
+              const SectionTitle('Google Flow plan'),
+              const _FlowPlanCard(),
               const SectionTitle('Tools'),
               Panel(
                 padding: const EdgeInsets.symmetric(vertical: 4),
@@ -120,4 +123,72 @@ class _Row extends StatelessWidget {
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
         ]),
       );
+}
+
+/// Which Flow plan you pay for, so the app can show how many credits / episodes are left this month.
+class _FlowPlanCard extends StatefulWidget {
+  const _FlowPlanCard();
+
+  @override
+  State<_FlowPlanCard> createState() => _FlowPlanCardState();
+}
+
+class _FlowPlanCardState extends State<_FlowPlanCard> {
+  late final CreditStore _store = context.read<CreditStore>();
+  late final TextEditingController _custom = TextEditingController(text: '${_store.customMonthly}');
+
+  @override
+  void dispose() {
+    _custom.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _store,
+      builder: (context, _) => Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          DropdownButtonFormField<FlowPlan>(
+            initialValue: _store.plan,
+            decoration: fieldDecoration(label: 'Plan'),
+            items: [
+              for (final p in FlowPlan.values)
+                DropdownMenuItem(
+                  value: p,
+                  child: Text(p == FlowPlan.custom ? p.label : '${p.label} · ${p.monthlyCredits} / month'),
+                ),
+            ],
+            onChanged: (p) {
+              if (p != null) _store.setPlan(p);
+            },
+          ),
+          if (_store.plan == FlowPlan.custom) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _custom,
+              keyboardType: TextInputType.number,
+              decoration: fieldDecoration(label: 'Credits per month'),
+              onChanged: (v) => _store.setCustomMonthly(int.tryParse(v.trim()) ?? 0),
+            ),
+          ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _store.dailyFree,
+            onChanged: _store.setDailyFree,
+            title: const Text('Count the free 50 credits a day'),
+          ),
+          Text(
+            'Budget this month: ${_store.monthlyBudget} · used ~${_store.usedThisMonth} · left ${_store.remaining}. '
+            'A 3-minute episode on Veo 3.1 Lite needs about 350 credits with retries.',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5, height: 1.4),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: _store.resetMonth, child: const Text('Reset this month\'s count')),
+          ),
+        ]),
+      ),
+    );
+  }
 }

@@ -17,7 +17,7 @@ export function createAnthropicProvider({ apiKey, model, workspaceId, version })
     /**
      * @param {{system: string, messages: {role: 'user'|'assistant', content: string}[], maxTokens?: number}} req
      */
-    async complete({ system, messages, maxTokens = 8000 }) {
+    async complete({ system, messages, maxTokens = 16000 }) {
       const data = await postJson('https://api.anthropic.com/v1/messages', headers, {
         model,
         max_tokens: maxTokens,

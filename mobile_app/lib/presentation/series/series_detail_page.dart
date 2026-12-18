@@ -7,8 +7,10 @@ import '../../core/utils/media_actions.dart';
 import '../../domain/entities/episode.dart';
 import '../../domain/entities/series.dart';
 import '../../domain/repositories/studio_repository.dart';
+import '../common/credit_budget.dart';
 import '../common/widgets.dart';
 import '../episode/episode_page.dart';
+import 'full_story_page.dart';
 import 'character_sheet.dart';
 import 'series_detail_cubit.dart';
 import 'series_list_cubit.dart' show LoadStatus;
@@ -70,6 +72,12 @@ class _SeriesDetailView extends StatelessWidget {
             actions: [
               if (s != null)
                 IconButton(
+                  tooltip: 'Full story',
+                  icon: const Icon(Icons.video_collection_rounded),
+                  onPressed: () => _openFullStory(context, s),
+                ),
+              if (s != null)
+                IconButton(
                   tooltip: 'Series settings',
                   icon: const Icon(Icons.tune_rounded),
                   onPressed: () => _showSettings(context, s),
@@ -126,6 +134,7 @@ class _SeriesDetailView extends StatelessWidget {
               ],
             ]),
           ),
+          if (ai) ...[const SizedBox(height: 12), const CreditBudgetCard()],
           // ---- cast ----
           SectionTitle('Cast', trailing: Text('${s.characters.where((c) => c.refCount > 0).length}/${s.characters.length} with photos',
               style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
@@ -159,7 +168,14 @@ class _SeriesDetailView extends StatelessWidget {
             ),
           ),
           // ---- episodes ----
-          const SectionTitle('Episodes'),
+          SectionTitle('Episodes',
+              trailing: s.episodes.where((e) => e.isRendered).length >= 2
+                  ? TextButton.icon(
+                      onPressed: () => _openFullStory(context, s),
+                      icon: const Icon(Icons.video_collection_rounded, size: 18),
+                      label: const Text('Full story'),
+                    )
+                  : null),
           if (job != null) ...[JobCard(job: job, onDismiss: cubit.dismissJob), const SizedBox(height: 12)],
           if (s.episodes.isEmpty && job == null)
             const EmptyState(
@@ -178,6 +194,10 @@ class _SeriesDetailView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _openFullStory(BuildContext context, SeriesDetail s) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullStoryPage(series: s)));
   }
 
   Future<void> _confirmDelete(BuildContext context, EpisodeSummary e) async {
@@ -199,7 +219,8 @@ class _SeriesDetailView extends StatelessWidget {
   Future<void> _showSettings(BuildContext context, SeriesDetail s) async {
     final cubit = context.read<SeriesDetailCubit>();
     var production = s.production;
-    var seconds = s.targetSeconds.toDouble().clamp(30, 180).toDouble();
+    var omni = s.omniForTalking;
+    var seconds = s.targetSeconds.toDouble().clamp(30, 300).toDouble();
     var language = s.language;
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -222,14 +243,24 @@ class _SeriesDetailView extends StatelessWidget {
               selected: {production},
               onSelectionChanged: (v) => setState(() => production = v.first),
             ),
+            if (production == Production.aiVideo) ...[
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: omni,
+                onChanged: (v) => setState(() => omni = v),
+                title: const Text('Omni Flash for talking shots'),
+                subtitle: const Text('Same voice every time, but 50 credits a clip instead of 10 (Veo 3.1 Lite also lip-syncs)'),
+              ),
+            ],
             const SectionTitle('Episode length'),
             Row(children: [
               Expanded(
                 child: Slider(
                   value: seconds,
                   min: 30,
-                  max: 180,
-                  divisions: 10,
+                  max: 300,
+                  divisions: 18,
                   label: formatSeconds(seconds),
                   onChanged: (v) => setState(() => seconds = v),
                 ),
@@ -250,7 +281,7 @@ class _SeriesDetailView extends StatelessWidget {
       ),
     );
     if (saved == true) {
-      await cubit.updateSettings(production: production, targetSeconds: seconds.round(), language: language);
+      await cubit.updateSettings(production: production, omniForTalking: omni, targetSeconds: seconds.round(), language: language);
     }
   }
 }
@@ -330,7 +361,7 @@ class _NewEpisodeSheet extends StatefulWidget {
 
 class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
   final _premise = TextEditingController();
-  late double _seconds = widget.series.targetSeconds.toDouble().clamp(30, 180).toDouble();
+  late double _seconds = widget.series.targetSeconds.toDouble().clamp(30, 300).toDouble();
 
   @override
   void dispose() {
@@ -373,8 +404,8 @@ class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
               child: Slider(
                 value: _seconds,
                 min: 30,
-                max: 180,
-                divisions: 10,
+                max: 300,
+                divisions: 18,
                 label: formatSeconds(_seconds),
                 onChanged: (v) => setState(() => _seconds = v),
               ),

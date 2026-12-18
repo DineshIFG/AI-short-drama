@@ -86,9 +86,10 @@ class SeriesDetailCubit extends Cubit<SeriesDetailState> {
     }
   }
 
-  Future<void> updateSettings({Production? production, int? targetSeconds, String? language}) async {
+  Future<void> updateSettings({Production? production, bool? omniForTalking, int? targetSeconds, String? language}) async {
     try {
-      await _repo.updateSeries(seriesId, production: production, targetSeconds: targetSeconds, language: language);
+      await _repo.updateSeries(seriesId,
+          production: production, omniForTalking: omniForTalking, targetSeconds: targetSeconds, language: language);
       await load(silent: true);
       emit(state.copyWith(message: 'Series settings saved - applies to new episodes'));
     } catch (e) {

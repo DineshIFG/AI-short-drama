@@ -24,7 +24,7 @@ class _NewSeriesSheetState extends State<_NewSeriesSheet> {
   final _idea = TextEditingController();
   final _audience = TextEditingController();
   Production _production = Production.aiVideo;
-  double _seconds = 60;
+  double _seconds = 180;
   String _language = 'en';
   String _ending = 'cliffhanger';
 
@@ -104,8 +104,8 @@ class _NewSeriesSheetState extends State<_NewSeriesSheet> {
               child: Slider(
                 value: _seconds,
                 min: 30,
-                max: 180,
-                divisions: 10,
+                max: 300,
+                divisions: 18,
                 label: formatSeconds(_seconds),
                 onChanged: (v) => setState(() => _seconds = v),
               ),

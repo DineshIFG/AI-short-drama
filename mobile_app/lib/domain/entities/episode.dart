@@ -87,6 +87,7 @@ class FlowKit extends Equatable {
   final bool talking;
   final String prompt;
   final String tip;
+  final String? continuesFrom; // shot id this one can Extend
   final List<FlowSpeaker> speakers;
 
   const FlowKit({
@@ -97,6 +98,7 @@ class FlowKit extends Equatable {
     required this.talking,
     required this.prompt,
     required this.tip,
+    required this.continuesFrom,
     required this.speakers,
   });
 
@@ -208,11 +210,12 @@ class VoiceLine extends Equatable {
 class FlowCredits extends Equatable {
   final int total;
   final int remaining;
+  final int withRetries; // plan with this: about 1 in 2 clips needs a second try
 
-  const FlowCredits({required this.total, required this.remaining});
+  const FlowCredits({required this.total, required this.remaining, required this.withRetries});
 
   @override
-  List<Object?> get props => [total, remaining];
+  List<Object?> get props => [total, remaining, withRetries];
 }
 
 class EpisodeDetail extends Equatable {
