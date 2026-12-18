@@ -255,6 +255,7 @@ JsonMap buildFlowKit({
   ];
 
   bool sameCast(List<String> a, List<String> b) => a.length == b.length && a.every(b.contains);
+  final previousId = previous == null ? null : str(previous['id']);
   final continues = previous != null &&
       previous['scene_id'] == shot['scene_id'] &&
       shot['transition_in'] == 'cut' &&
@@ -269,7 +270,7 @@ JsonMap buildFlowKit({
     else
       'Use ${model['label']}. If this shot has an image, use Frames to Video with it as the first frame so the characters match.',
     if (continues)
-      'This shot continues ${previous?['id']}: in Flow you can Extend ${previous?['id']}\'s clip instead of starting a new one (smoother, same credits).',
+      'This shot continues $previousId: in Flow you can Extend $previousId\'s clip instead of starting a new one (smoother, same credits).',
   ];
 
   return {
@@ -281,7 +282,7 @@ JsonMap buildFlowKit({
     'prompt': prompt,
     'speakers': speakers,
     'tip': tips.join(' '),
-    'continues_from': continues ? previous?['id'] : null,
+    'continues_from': continues ? previousId : null,
   };
 }
 
