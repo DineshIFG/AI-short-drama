@@ -60,6 +60,10 @@ class MediaActions {
   Future<File> _download(String relativeUrl, String fileName) async {
     final dir = await getTemporaryDirectory();
     final target = File('${dir.path}/$fileName');
+    if (relativeUrl.startsWith('file://')) {
+      // phone mode: already on the phone; copy so shared files get a readable name
+      return File(Uri.parse(relativeUrl).toFilePath()).copy(target.path);
+    }
     return api.download(relativeUrl, target);
   }
 

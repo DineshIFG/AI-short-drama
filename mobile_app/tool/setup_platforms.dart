@@ -15,6 +15,7 @@ void main() {
   ok &= _podfile();
   ok &= _iosDeploymentTarget();
   ok &= _androidSkipLintVital();
+  ok &= _androidMinSdk();
   stdout.writeln(ok ? '\nPlatform setup done.' : '\nPlatform setup finished with warnings (see above).');
 }
 
@@ -128,6 +129,28 @@ bool _androidSkipLintVital() {
       : '\n$marker\ngradle.taskGraph.whenReady { graph ->\n    graph.allTasks.findAll { it.name.startsWith("lintVital") }.each { it.enabled = false }\n}\n';
   file.writeAsStringSync(text + snippet);
   stdout.writeln('  android: release lint (lintVital) disabled');
+  return true;
+}
+
+/// FFmpeg (phone mode) needs Android 7.0 / API 24 or newer.
+bool _androidMinSdk() {
+  final kts = File('android/app/build.gradle.kts');
+  final groovy = File('android/app/build.gradle');
+  if (kts.existsSync()) {
+    final text = kts.readAsStringSync();
+    final updated = text.replaceAll(RegExp(r'minSdk\s*=\s*flutter\.minSdkVersion'), 'minSdk = maxOf(24, flutter.minSdkVersion)');
+    if (updated != text) {
+      kts.writeAsStringSync(updated);
+      stdout.writeln('  android: minSdk >= 24');
+    }
+  } else if (groovy.existsSync()) {
+    final text = groovy.readAsStringSync();
+    final updated = text.replaceAll(RegExp(r'minSdkVersion\s+flutter\.minSdkVersion'), 'minSdkVersion Math.max(24, flutter.minSdkVersion)');
+    if (updated != text) {
+      groovy.writeAsStringSync(updated);
+      stdout.writeln('  android: minSdk >= 24');
+    }
+  }
   return true;
 }
 

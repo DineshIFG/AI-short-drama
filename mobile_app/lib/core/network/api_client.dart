@@ -43,6 +43,7 @@ class ApiClient {
 
   /// Absolute URL for a "/media/..." path, with the token so Image.network / video players can load it.
   String mediaUrl(String relative) {
+    if (relative.startsWith('file://')) return relative; // phone mode: a file on this phone
     final c = _connection;
     if (c == null) return relative;
     final uri = Uri.parse(relative.startsWith('http') ? relative : '${c.baseUrl}$relative');

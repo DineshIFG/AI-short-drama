@@ -6,7 +6,10 @@ import 'app.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/connection_store.dart';
 import 'core/storage/credit_store.dart';
+import 'core/storage/phone_settings.dart';
 import 'core/theme/app_theme.dart';
+import 'data/local/local_store.dart';
+import 'data/local/local_studio_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,5 +21,13 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   final prefs = await SharedPreferences.getInstance();
-  runApp(AiShortDramaApp(store: ConnectionStore(prefs), credits: CreditStore(prefs), api: ApiClient()));
+  final settings = PhoneSettings(prefs);
+  final localStore = await LocalStore.open();
+  runApp(AiShortDramaApp(
+    store: ConnectionStore(prefs),
+    credits: CreditStore(prefs),
+    settings: settings,
+    api: ApiClient(),
+    local: LocalStudioRepository(store: localStore, geminiKey: settings.readGeminiKey, geminiModels: () => settings.models),
+  ));
 }

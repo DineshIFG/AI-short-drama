@@ -21,6 +21,8 @@ dependencies:
   mobile_scanner: ^7.0.0
   gal: ^2.3.1
   path_provider: ^2.1.4
+  ffmpeg_kit_flutter_new: ^4.6.0
+  flutter_secure_storage: ^10.3.1
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +35,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/fonts/Inter_700Bold.ttf
 
 # dart run flutter_launcher_icons   (setup.ps1 / setup.sh run it for you)
 flutter_launcher_icons:

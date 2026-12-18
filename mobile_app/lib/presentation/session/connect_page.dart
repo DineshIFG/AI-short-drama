@@ -21,7 +21,9 @@ class ConnectPage extends StatefulWidget {
 class _ConnectPageState extends State<ConnectPage> {
   final _url = TextEditingController();
   final _token = TextEditingController();
+  final _key = TextEditingController();
   bool _manual = false;
+  bool _phone = false;
 
   @override
   void initState() {
@@ -37,7 +39,13 @@ class _ConnectPageState extends State<ConnectPage> {
   void dispose() {
     _url.dispose();
     _token.dispose();
+    _key.dispose();
     super.dispose();
+  }
+
+  Future<void> _usePhone() async {
+    final ok = await context.read<SessionCubit>().usePhone(_key.text);
+    if (ok && mounted && widget.canGoBack) Navigator.of(context).pop();
   }
 
   Future<void> _connect(ServerConnection c) async {
@@ -133,6 +141,58 @@ class _ConnectPageState extends State<ConnectPage> {
                     ]),
                   ),
                 ],
+                const SizedBox(height: 28),
+                Panel(
+                  borderGradient: _phone ? AppColors.warmGradient : null,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      const Icon(Icons.phone_iphone_rounded, color: AppColors.orange),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('No PC? Use it on this phone only', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                      ),
+                      Switch(value: _phone, onChanged: (v) => setState(() => _phone = v)),
+                    ]),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'The AI writes the scripts with your own Gemini API key, the clips come from Google Flow, '
+                      'and the video is rendered and stored on this phone. Delete episodes after posting to free space.',
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, height: 1.4),
+                    ),
+                    if (_phone) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _key,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        obscureText: true,
+                        decoration: fieldDecoration(
+                          label: 'Gemini API key',
+                          hint: 'AIza...',
+                          prefixIcon: const Icon(Icons.key_rounded),
+                          helper: 'Free at aistudio.google.com (Get API key). Saved in the phone\'s secure storage.',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => openLink(context, 'https://aistudio.google.com/apikey'),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          label: const Text('Get a key'),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      GradientButton(
+                        label: 'Start on this phone',
+                        icon: Icons.rocket_launch_rounded,
+                        gradient: AppColors.warmGradient,
+                        busy: busy && _phone,
+                        onPressed: busy ? null : _usePhone,
+                      ),
+                    ],
+                  ]),
+                ),
                 const SizedBox(height: 24),
                 const Text(
                   'Away from home? Install Tailscale on the PC and the phone, then type the PC\'s Tailscale address here.',

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
@@ -40,7 +42,9 @@ class _StudioVideoPlayerState extends State<StudioVideoPlayer> {
   }
 
   Future<void> _init() async {
-    final c = VideoPlayerController.networkUrl(Uri.parse(context.read<ApiClient>().mediaUrl(widget.url)));
+    final c = widget.url.startsWith('file://')
+        ? VideoPlayerController.file(File(Uri.parse(widget.url).toFilePath()))
+        : VideoPlayerController.networkUrl(Uri.parse(context.read<ApiClient>().mediaUrl(widget.url)));
     _controller = c;
     try {
       await c.initialize();

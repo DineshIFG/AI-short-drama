@@ -68,6 +68,10 @@ class StudioRepositoryImpl implements StudioRepository {
   Future<void> deleteEpisode(String seriesId, String episodeId) => _api.delete(_ep(seriesId, episodeId));
 
   @override
+  Future<EpisodeDetail> freeSpace(String seriesId, String episodeId) async =>
+      throw const ApiException('Free up space is for phone mode. On the PC, delete the episode folder instead.');
+
+  @override
   Future<EpisodeDetail> updateShot(String seriesId, String episodeId, String shotId,
       {String? subjectAction, String? settingOverride, String? cameraMove, String? shotSize}) async {
     final body = <String, dynamic>{

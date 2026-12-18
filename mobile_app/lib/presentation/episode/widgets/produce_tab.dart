@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/media_actions.dart';
 import '../../common/widgets.dart';
+import '../../session/session_cubit.dart';
 import '../episode_cubit.dart';
 import 'studio_video_player.dart';
 
@@ -37,6 +38,7 @@ class _ProduceTabState extends State<ProduceTab> {
     final voicesOk = needVoices == 0 || d.voices.length >= d.scenes.fold<int>(0, (n, s) => n + s.lines.length);
     final ambience = _ambience ?? !d.isAiVideo;
     final name = 'ep${d.summary.number}_${d.summary.id}';
+    final phone = context.read<SessionCubit>().state.isPhone;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
@@ -74,6 +76,15 @@ class _ProduceTabState extends State<ProduceTab> {
           const SizedBox(height: 6),
           const Text('Share opens TikTok, YouTube, Instagram or WhatsApp with the video attached.',
               textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          if (phone) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: AppColors.orange),
+              onPressed: running ? null : () => _freeSpace(context, cubit),
+              icon: const Icon(Icons.cleaning_services_rounded),
+              label: const Text('Posted? Free up space'),
+            ),
+          ],
         ],
 
         // ---- checklist ----
@@ -87,8 +98,9 @@ class _ProduceTabState extends State<ProduceTab> {
                   ? 'Missing clips render as black. ${d.flowCredits.remaining} Flow credits to finish.'
                   : 'Missing images render as black.',
         ),
-        const SizedBox(height: 8),
-        _CheckRow(
+        if (!phone) const SizedBox(height: 8),
+        if (!phone)
+          _CheckRow(
           done: voicesOk,
           optional: d.isAiVideo,
           title: d.isAiVideo
@@ -166,11 +178,32 @@ class _ProduceTabState extends State<ProduceTab> {
               : () => cubit.assemble(tighten: _tighten, ambience: _ambience, captions: _captions, clipAudio: _clipAudio),
         ),
         const SizedBox(height: 8),
-        const Text('Rendering runs on your PC (vertical 1080x1920, -14 LUFS). About 1 minute per minute of video.',
-            textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        Text(
+            phone
+                ? 'Rendering runs on this phone (720x1280, -14 LUFS). Keep the app open; a 3-minute episode takes a few minutes.'
+                : 'Rendering runs on your PC (vertical 1080x1920, -14 LUFS). About 1 minute per minute of video.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
       ],
     );
   }
+}
+
+Future<void> _freeSpace(BuildContext context, EpisodeCubit cubit) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Free up space?'),
+      content: const Text(
+          'Deletes this episode\'s clips, images and video from the app. The script stays, so the next episodes still continue the story. '
+          'Save the video to Photos first if you want to keep it. Clips you downloaded from Flow stay in Photos; delete them there.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete media')),
+      ],
+    ),
+  );
+  if (ok == true) await cubit.freeSpace();
 }
 
 class _CheckRow extends StatelessWidget {

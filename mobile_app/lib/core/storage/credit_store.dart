@@ -12,6 +12,14 @@ extension FlowPlanInfo on FlowPlan {
         FlowPlan.custom => 'Other / Ultra',
       };
 
+  /// Monthly price in USD (Dec 2026, US). Not credits.
+  String get price => switch (this) {
+        FlowPlan.free => r'$0',
+        FlowPlan.plus => r'$4.99',
+        FlowPlan.pro => r'$19.99',
+        FlowPlan.custom => '',
+      };
+
   /// Monthly credits included with the plan (Dec 2026). Custom = typed by the user.
   int get monthlyCredits => switch (this) {
         FlowPlan.free => 0,

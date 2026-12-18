@@ -91,3 +91,15 @@ tests/             node --test
 ```
 
 Output goes to `output/<series>/ep-NN-<title>/` (screenplay, shotlist, prompts, shots/, audio/, final.mp4).
+
+## Phone-only mode (no PC)
+
+On the Connect screen turn on **"No PC? Use it on this phone only"**, paste a Gemini API key
+(free from https://aistudio.google.com/apikey) and tap **Start on this phone**.
+
+- Scripts: written on the phone with your Gemini key (kept in the phone's secure storage).
+- Clips: made in Google Flow, saved to Photos, then added to each shot in the app.
+- Render: FFmpeg runs on the phone (720x1280). Keep the app open while it renders.
+- Post: Share to TikTok / YouTube / Facebook, then **Posted? Free up space** deletes the clips and video but keeps the script.
+- PC mode still works: Settings → Use PC (or scan the QR code again).
+- Local voices (Kokoro) are PC-only; in phone mode the Flow clips carry the dialogue.

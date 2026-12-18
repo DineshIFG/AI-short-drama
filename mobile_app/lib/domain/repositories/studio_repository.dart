@@ -34,6 +34,9 @@ abstract class StudioRepository {
   Future<EpisodeDetail> getEpisode(String seriesId, String episodeId);
   Future<void> deleteEpisode(String seriesId, String episodeId);
 
+  /// Phone mode: after posting, delete an episode's clips, images and video but keep its script.
+  Future<EpisodeDetail> freeSpace(String seriesId, String episodeId);
+
   Future<EpisodeDetail> updateShot(
     String seriesId,
     String episodeId,

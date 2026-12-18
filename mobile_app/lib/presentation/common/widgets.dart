@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -185,6 +187,20 @@ class StudioImage extends StatelessWidget {
       child: Icon(placeholderIcon, color: AppColors.textMuted),
     );
     final u = url;
+    if (u != null && u.startsWith('file://')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Image.file(
+          File(Uri.parse(u).toFilePath()),
+          width: width,
+          height: height,
+          fit: fit,
+          gaplessPlayback: true,
+          cacheWidth: width == null ? null : (width! * MediaQuery.of(context).devicePixelRatio).round(),
+          errorBuilder: (_, __, ___) => placeholder,
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: u == null

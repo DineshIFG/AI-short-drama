@@ -127,6 +127,8 @@ class EpisodeCubit extends Cubit<EpisodeState> {
         success: '$shotId updated - prompts rebuilt',
       );
 
+  Future<void> freeSpace() => _act('free', () => _repo.freeSpace(seriesId, episodeId), success: 'Space freed - script kept');
+
   // ---------- music ----------
   Future<void> uploadMusic() async {
     final path = await pickAudioFile();

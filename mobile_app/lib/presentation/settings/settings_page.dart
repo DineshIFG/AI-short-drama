@@ -35,34 +35,63 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ]),
               ),
-              const SectionTitle('Studio server'),
+              SectionTitle(state.isPhone ? 'Studio: this phone' : 'Studio: your PC'),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _Row(icon: Icons.computer_rounded, label: 'Address', value: c?.hostLabel ?? 'Not connected'),
-                  _Row(icon: Icons.dns_rounded, label: 'PC name', value: info?.host.isNotEmpty == true ? info!.host : '-'),
-                  _Row(
-                    icon: Icons.auto_awesome_rounded,
-                    label: 'Script AI',
-                    value: info == null ? '-' : '${info.provider}${info.model.isEmpty ? '' : ' · ${info.model}'}',
-                  ),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.read<SessionCubit>().refreshInfo(),
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Check'),
+                  if (state.isPhone) ...[
+                    const _Row(icon: Icons.phone_iphone_rounded, label: 'Runs on', value: 'This phone (no PC needed)'),
+                    _Row(icon: Icons.auto_awesome_rounded, label: 'Script AI', value: 'gemini · ${info?.model ?? '-'}'),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _changeKey(context),
+                          icon: const Icon(Icons.key_rounded, size: 18),
+                          label: const Text('Gemini key'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectPage(canGoBack: true))),
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                        label: const Text('Re-pair'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _switchToPc(context),
+                          icon: const Icon(Icons.computer_rounded, size: 18),
+                          label: const Text('Use PC'),
+                        ),
                       ),
+                    ]),
+                  ] else ...[
+                    _Row(icon: Icons.computer_rounded, label: 'Address', value: c?.hostLabel ?? 'Not connected'),
+                    _Row(icon: Icons.dns_rounded, label: 'PC name', value: info?.host.isNotEmpty == true ? info!.host : '-'),
+                    _Row(
+                      icon: Icons.auto_awesome_rounded,
+                      label: 'Script AI',
+                      value: info == null ? '-' : '${info.provider}${info.model.isEmpty ? '' : ' · ${info.model}'}',
                     ),
-                  ]),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.read<SessionCubit>().refreshInfo(),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Check'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectPage(canGoBack: true))),
+                          icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                          label: const Text('Re-pair'),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectPage(canGoBack: true))),
+                      icon: const Icon(Icons.phone_iphone_rounded, size: 18),
+                      label: const Text('Use on this phone only instead'),
+                    ),
+                  ],
                 ]),
               ),
               const SectionTitle('Google Flow plan'),
@@ -96,13 +125,51 @@ class SettingsPage extends StatelessWidget {
                   nav.popUntil((r) => r.isFirst);
                 },
                 icon: const Icon(Icons.logout_rounded),
-                label: const Text('Disconnect from this PC'),
+                label: Text(state.isPhone ? 'Sign out (phone data stays on the phone)' : 'Disconnect from this PC'),
               ),
             ],
           );
         },
       ),
     );
+  }
+}
+
+Future<void> _changeKey(BuildContext context) async {
+  final ctrl = TextEditingController();
+  final cubit = context.read<SessionCubit>();
+  final key = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Gemini API key'),
+      content: TextField(
+        controller: ctrl,
+        obscureText: true,
+        autocorrect: false,
+        decoration: fieldDecoration(hint: 'Paste the new key'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  if (key == null || key.trim().isEmpty) return;
+  final ok = await cubit.usePhone(key);
+  if (context.mounted) showSnack(context, ok ? 'Gemini key saved' : (cubit.state.error ?? 'Key not saved'), error: !ok);
+}
+
+Future<void> _switchToPc(BuildContext context) async {
+  final cubit = context.read<SessionCubit>();
+  if (cubit.hasSavedPc) {
+    final ok = await cubit.usePc();
+    if (context.mounted && !ok) showSnack(context, cubit.state.error ?? 'Cannot reach the PC studio', error: true);
+    if (ok && context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    return;
+  }
+  if (context.mounted) {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConnectPage(canGoBack: true)));
   }
 }
 
@@ -156,7 +223,11 @@ class _FlowPlanCardState extends State<_FlowPlanCard> {
               for (final p in FlowPlan.values)
                 DropdownMenuItem(
                   value: p,
-                  child: Text(p == FlowPlan.custom ? p.label : '${p.label} · ${p.monthlyCredits} / month'),
+                  child: Text(switch (p) {
+                    FlowPlan.custom => p.label,
+                    FlowPlan.free => '${p.label} · 50 credits/day',
+                    _ => '${p.label} · ${p.price} · ${p.monthlyCredits} credits/month',
+                  }),
                 ),
             ],
             onChanged: (p) {
