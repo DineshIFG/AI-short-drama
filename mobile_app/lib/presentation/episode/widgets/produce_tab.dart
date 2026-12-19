@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/media_actions.dart';
 import '../../common/widgets.dart';
 import '../../session/session_cubit.dart';
+import '../publish_kit_page.dart';
 import '../episode_cubit.dart';
 import 'studio_video_player.dart';
 
@@ -77,6 +78,26 @@ class _ProduceTabState extends State<ProduceTab> {
           const Text('Share opens TikTok, YouTube, Instagram or WhatsApp with the video attached.',
               textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
           if (phone) ...[
+            const SizedBox(height: 10),
+            Panel(
+              borderGradient: AppColors.warmGradient,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PublishKitPage(seriesId: cubit.seriesId, episodeId: cubit.episodeId, episodeTitle: d.outline.title),
+              )),
+              child: const Row(children: [
+                Icon(Icons.campaign_rounded, color: AppColors.orange),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Post kit', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    SizedBox(height: 2),
+                    Text('Titles, captions, hashtags and thumbnails for every platform',
+                        style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded),
+              ]),
+            ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: AppColors.orange),

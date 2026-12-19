@@ -1,6 +1,7 @@
 import '../core/network/api_client.dart';
 import '../domain/entities/episode.dart';
 import '../domain/entities/job.dart';
+import '../domain/entities/publish_kit.dart';
 import '../domain/entities/series.dart';
 import '../domain/repositories/studio_repository.dart';
 import 'mappers.dart';
@@ -66,6 +67,13 @@ class StudioRepositoryImpl implements StudioRepository {
 
   @override
   Future<void> deleteEpisode(String seriesId, String episodeId) => _api.delete(_ep(seriesId, episodeId));
+
+  @override
+  Future<PublishKit?> getPublishKit(String seriesId, String episodeId) async => null;
+
+  @override
+  Future<Job> createPublishKit(String seriesId, String episodeId) async =>
+      throw const ApiException('The post kit (titles, captions, thumbnails) is made in phone mode for now.');
 
   @override
   Future<EpisodeDetail> freeSpace(String seriesId, String episodeId) async =>

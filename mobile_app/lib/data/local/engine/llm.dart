@@ -149,12 +149,13 @@ Future<JsonMap> runStage({
   required CheckResult Function(JsonMap raw) check,
   required void Function(String) log,
   int maxRepairs = 2,
+  String system = systemPrompt,
 }) async {
   final messages = <LlmMessage>[LlmMessage('user', prompt)];
   for (var attempt = 0; attempt <= maxRepairs; attempt++) {
     log('  $stage: ${attempt == 0 ? 'writing' : 'repair attempt $attempt'}...');
     final started = DateTime.now();
-    final text = await llm.complete(system: systemPrompt, messages: messages);
+    final text = await llm.complete(system: system, messages: messages);
     log('    answered in ${DateTime.now().difference(started).inSeconds}s');
     List<String> errors;
     var warnings = const <String>[];

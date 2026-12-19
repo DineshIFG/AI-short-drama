@@ -1,5 +1,6 @@
 import '../domain/entities/episode.dart';
 import '../domain/entities/job.dart';
+import '../domain/entities/publish_kit.dart';
 import '../domain/entities/series.dart';
 import '../domain/repositories/studio_repository.dart';
 
@@ -36,6 +37,10 @@ class StudioRepositoryRouter implements StudioRepository {
   Future<void> deleteEpisode(String seriesId, String episodeId) => active.deleteEpisode(seriesId, episodeId);
   @override
   Future<EpisodeDetail> freeSpace(String seriesId, String episodeId) => active.freeSpace(seriesId, episodeId);
+  @override
+  Future<PublishKit?> getPublishKit(String seriesId, String episodeId) => active.getPublishKit(seriesId, episodeId);
+  @override
+  Future<Job> createPublishKit(String seriesId, String episodeId) => active.createPublishKit(seriesId, episodeId);
   @override
   Future<EpisodeDetail> updateShot(String seriesId, String episodeId, String shotId,
           {String? subjectAction, String? settingOverride, String? cameraMove, String? shotSize}) =>

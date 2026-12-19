@@ -260,6 +260,57 @@ class PhoneRenderer {
     return out;
   }
 
+  /// Thumbnails from one frame: a vertical cover (Shorts / Reels / TikTok) and a 16:9 YouTube thumbnail,
+  /// both with the hook text. [source] is a clip, an image or the final video; [atSeconds] picks the frame.
+  Future<void> makeThumbnails({
+    required String source,
+    required double atSeconds,
+    required String text,
+    required File vertical,
+    required File landscape,
+    required Directory work,
+  }) async {
+    work.createSync(recursive: true);
+    final fontDir = await _fonts(work);
+    final frame = '${work.path}/thumb_frame.png';
+    final isImage = RegExp(r'\.(png|jpe?g|webp)$', caseSensitive: false).hasMatch(source);
+    await _run([
+      if (!isImage) ...['-ss', atSeconds.toStringAsFixed(2)],
+      '-i', source,
+      '-frames:v', '1',
+      frame,
+    ]);
+    final textFile = File('${work.path}/thumb_text.txt')..writeAsStringSync(text);
+    String draw(int size, String x, String y) =>
+        "drawtext=fontfile=$fontDir/Inter_700Bold.ttf:textfile=${textFile.path}:fontsize=$size:fontcolor=white:"
+        'line_spacing=${(size * 0.15).round()}:borderw=${(size / 14).round()}:bordercolor=black:'
+        'shadowx=0:shadowy=${(size / 18).round()}:shadowcolor=black@0.6:x=$x:y=$y';
+    // Vertical 1080x1920: frame fills, dark fade at the bottom, big text over it.
+    await _run([
+      '-i', frame,
+      '-vf',
+      'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,'
+          'drawbox=x=0:y=ih*0.58:w=iw:h=ih*0.42:color=black@0.45:t=fill,'
+          '${draw(110, '(w-text_w)/2', 'h*0.66')}',
+      '-frames:v', '1', '-q:v', '2',
+      vertical.path,
+    ]);
+    // Landscape 1280x720: blurred fill, the frame on the right, text on the left.
+    await _run([
+      '-i', frame,
+      '-filter_complex',
+      '[0:v]split[a][b];'
+          '[a]scale=320:180:force_original_aspect_ratio=increase,crop=320:180,boxblur=8:2,eq=brightness=-0.25,scale=1280:720[bg];'
+          '[b]scale=-2:720[fg];[bg][fg]overlay=W-w-40:0,setsar=1,'
+          '${draw(78, '60', '(h-text_h)/2')}[v]',
+      '-map', '[v]',
+      '-frames:v', '1', '-q:v', '2',
+      landscape.path,
+    ]);
+    File(frame).deleteSync();
+    textFile.deleteSync();
+  }
+
   static String _srt(List<({double start, double end, String text})> cues) {
     String ts(double s) {
       final ms = (s * 1000).round().clamp(0, 1 << 31);

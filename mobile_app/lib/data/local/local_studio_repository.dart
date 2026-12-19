@@ -3,12 +3,14 @@ import 'dart:io';
 import '../../core/network/api_client.dart' show ApiException;
 import '../../domain/entities/episode.dart';
 import '../../domain/entities/job.dart';
+import '../../domain/entities/publish_kit.dart';
 import '../../domain/entities/series.dart';
 import '../../domain/repositories/studio_repository.dart';
 import '../mappers.dart';
 import 'engine/json_util.dart';
 import 'engine/llm.dart';
 import 'engine/prompts.dart';
+import 'engine/publish_prompts.dart';
 import 'engine/shot_prompts.dart';
 import 'engine/validation.dart';
 import 'local_jobs.dart';
@@ -442,6 +444,8 @@ class LocalStudioRepository implements StudioRepository {
     shots.createSync();
     store.removeMedia(dir, 'final', const ['.mp4']);
     store.removeMedia(dir, 'music', audioExts);
+    store.removeMedia(dir, 'cover', imageExts);
+    store.removeMedia(dir, 'thumbnail', imageExts);
     final epFile = File('${dir.path}/episode.json');
     store.writeJson(epFile, {...store.readJson(epFile), 'status': 'posted'});
     return _detail(seriesId, episodeId);
@@ -559,9 +563,117 @@ class LocalStudioRepository implements StudioRepository {
         final epFile = File('${ep.dir.path}/episode.json');
         store.writeJson(epFile, {...store.readJson(epFile), 'status': 'assembled', 'final_seconds': seconds});
         log('Done: ${seconds.toStringAsFixed(1)}s');
+        // The post kit comes with the first render; a failure here never fails the render.
+        if (!File('${ep.dir.path}/publish.json').existsSync()) {
+          try {
+            log('Writing titles, captions and thumbnails...');
+            await _makePublishKit(seriesId, episodeId, log);
+          } catch (e) {
+            log('Post kit skipped: $e (make it from "Post kit")');
+          }
+        }
         return {'seconds': seconds, 'captionsBurned': captions};
       },
     );
+  }
+
+  // ---------------------------------------------------------------- post kit
+
+  @override
+  Future<PublishKit?> getPublishKit(String seriesId, String episodeId) async {
+    final dir = _epDir(seriesId, episodeId);
+    final file = File('${dir.path}/publish.json');
+    if (!file.existsSync()) return null;
+    final j = store.readJson(file);
+    final yt = mapOf(j['youtube']);
+    final cover = store.findMedia(dir, 'cover', imageExts);
+    final thumb = store.findMedia(dir, 'thumbnail', imageExts);
+    return PublishKit(
+      youtubeTitle: str(yt['title']),
+      youtubeDescription: str(yt['description']),
+      youtubeTags: strsOf(yt['tags']),
+      tiktokCaption: str(mapOf(j['tiktok'])['caption']),
+      facebookCaption: str(mapOf(j['facebook'])['caption']),
+      instagramCaption: str(mapOf(j['instagram'])['caption']),
+      pinnedComment: str(j['pinned_comment']),
+      hookText: str(j['hook_text_en']),
+      coverUrl: cover == null ? null : LocalStore.url(cover),
+      thumbnailUrl: thumb == null ? null : LocalStore.url(thumb),
+      createdAt: DateTime.tryParse(str(j['created_at'])),
+    );
+  }
+
+  @override
+  Future<Job> createPublishKit(String seriesId, String episodeId) async {
+    _loadEpisode(seriesId, episodeId); // 404 early
+    return _jobs.start(
+      type: 'publish',
+      key: '$seriesId/$episodeId',
+      run: (log) async {
+        await _makePublishKit(seriesId, episodeId, log);
+        return {'done': true};
+      },
+    );
+  }
+
+  Future<void> _makePublishKit(String seriesId, String episodeId, void Function(String) log) async {
+    final ep = _loadEpisode(seriesId, episodeId);
+    final info = store.readJson(File('${ep.dir.path}/episode.json'));
+    final shots = mapsOf(ep.shotList['shots']);
+    final llm = await _llm(log);
+    final kit = await runStage(
+      llm: llm,
+      stage: 'post kit',
+      log: log,
+      system: publishSystemPrompt,
+      prompt: publishKitPrompt(
+        series: ep.series,
+        outline: ep.outline,
+        screenplay: ep.screenplay,
+        episodeNumber: intOf(info['number'], 1),
+        shots: shots,
+      ),
+      check: (raw) => checkPublishKit(raw, shots.map((s) => str(s['id'])).toSet()),
+    );
+    store.writeJson(File('${ep.dir.path}/publish.json'), {...kit, 'created_at': DateTime.now().toUtc().toIso8601String()});
+
+    // Thumbnail frame: the chosen shot's clip (middle) or image, else the final video.
+    final shotsDir = Directory('${ep.dir.path}/shots');
+    final shotId = str(kit['thumbnail_shot_id']);
+    String? source;
+    var at = 0.0;
+    final clip = shotId.isEmpty ? null : store.findMedia(shotsDir, shotId, videoExts);
+    final image = shotId.isEmpty ? null : store.findMedia(shotsDir, shotId, imageExts);
+    if (clip != null) {
+      source = clip.path;
+      final shot = shots.where((s) => s['id'] == shotId).firstOrNull;
+      at = numOf(shot?['duration_s'], 4) / 2;
+    } else if (image != null) {
+      source = image.path;
+    } else {
+      final fin = store.findMedia(ep.dir, 'final', const ['.mp4']);
+      if (fin != null) {
+        source = fin.path;
+        at = numOf(info['final_seconds'], 20) * 0.35;
+      }
+    }
+    if (source == null) {
+      log('No clip, image or video yet: thumbnails are made after you add clips.');
+      return;
+    }
+    log('Making thumbnails...');
+    store.removeMedia(ep.dir, 'cover', imageExts);
+    store.removeMedia(ep.dir, 'thumbnail', imageExts);
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    await _renderer.makeThumbnails(
+      source: source,
+      atSeconds: at,
+      text: thumbnailLines(str(kit['hook_text_en'])),
+      vertical: File('${ep.dir.path}/cover.$stamp.jpg'),
+      landscape: File('${ep.dir.path}/thumbnail.$stamp.jpg'),
+      work: Directory('${ep.dir.path}/.thumbs'),
+    );
+    log('Post kit ready.');
   }
 
   @override

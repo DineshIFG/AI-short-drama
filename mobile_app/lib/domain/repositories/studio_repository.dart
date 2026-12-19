@@ -1,5 +1,6 @@
 import '../entities/episode.dart';
 import '../entities/job.dart';
+import '../entities/publish_kit.dart';
 import '../entities/series.dart';
 
 enum ShotMedia { image, video }
@@ -36,6 +37,10 @@ abstract class StudioRepository {
 
   /// Phone mode: after posting, delete an episode's clips, images and video but keep its script.
   Future<EpisodeDetail> freeSpace(String seriesId, String episodeId);
+
+  /// Post kit (titles, captions, hashtags, thumbnails). Null until it is made.
+  Future<PublishKit?> getPublishKit(String seriesId, String episodeId);
+  Future<Job> createPublishKit(String seriesId, String episodeId);
 
   Future<EpisodeDetail> updateShot(
     String seriesId,
