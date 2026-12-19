@@ -6,7 +6,8 @@
 //   dart run tool/setup_platforms.dart
 import 'dart:io';
 
-const appName = 'AI Short Drama';
+const appName = 'ScenaAI';
+const appId = 'com.scenaai.app';
 
 void main() {
   var ok = true;
@@ -16,6 +17,8 @@ void main() {
   ok &= _iosDeploymentTarget();
   ok &= _androidSkipLintVital();
   ok &= _androidMinSdk();
+  ok &= _appId();
+  ok &= _androidSigning();
   stdout.writeln(ok ? '\nPlatform setup done.' : '\nPlatform setup finished with warnings (see above).');
 }
 
@@ -87,7 +90,7 @@ bool _ios() {
     'NSCameraUsageDescription': '<string>Scan the QR code shown by the studio on your PC to connect.</string>',
     'NSPhotoLibraryUsageDescription': '<string>Pick images and Flow video clips to add to your episode.</string>',
     'NSPhotoLibraryAddUsageDescription': '<string>Save finished episodes and reference images to your Photos.</string>',
-    'NSLocalNetworkUsageDescription': '<string>Connect to the AI Short Drama studio running on your PC over Wi-Fi.</string>',
+    'NSLocalNetworkUsageDescription': '<string>Connect to the ScenaAI studio running on your PC over Wi-Fi.</string>',
     'NSAppTransportSecurity':
         '<dict>\n\t\t<key>NSAllowsArbitraryLoads</key>\n\t\t<true/>\n\t\t<key>NSAllowsLocalNetworking</key>\n\t\t<true/>\n\t</dict>',
   };
@@ -129,6 +132,60 @@ bool _androidSkipLintVital() {
       : '\n$marker\ngradle.taskGraph.whenReady { graph ->\n    graph.allTasks.findAll { it.name.startsWith("lintVital") }.each { it.enabled = false }\n}\n';
   file.writeAsStringSync(text + snippet);
   stdout.writeln('  android: release lint (lintVital) disabled');
+  return true;
+}
+
+/// Store id: com.scenaai.app on both platforms (the Dart package keeps its old name).
+bool _appId() {
+  for (final path in ['android/app/build.gradle.kts', 'android/app/build.gradle']) {
+    final f = File(path);
+    if (!f.existsSync()) continue;
+    final text = f.readAsStringSync();
+    final updated = text.replaceAll(RegExp(r'applicationId\s*=?\s*"[^"]+"'), path.endsWith('.kts') ? 'applicationId = "$appId"' : 'applicationId "$appId"');
+    if (updated != text) f.writeAsStringSync(updated);
+  }
+  final pbx = File('ios/Runner.xcodeproj/project.pbxproj');
+  if (pbx.existsSync()) {
+    final text = pbx.readAsStringSync();
+    final updated = text
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = [^;]*RunnerTests;'), 'PRODUCT_BUNDLE_IDENTIFIER = $appId.RunnerTests;')
+        .replaceAll(RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = (?![^;]*RunnerTests)[^;]+;'), 'PRODUCT_BUNDLE_IDENTIFIER = $appId;');
+    if (updated != text) pbx.writeAsStringSync(updated);
+  }
+  stdout.writeln('  app id: $appId');
+  return true;
+}
+
+/// Release signing with the Play upload key when android/key.properties exists (CI writes it from secrets).
+bool _androidSigning() {
+  final f = File('android/app/build.gradle.kts');
+  if (!f.existsSync()) return true;
+  var text = f.readAsStringSync();
+  const marker = '// scenaai: release signing';
+  if (text.contains(marker)) return true;
+  text = text.replaceFirst('android {', '''$marker
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+''');
+  text = text.replaceAll('signingConfig = signingConfigs.getByName("debug")',
+      'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")');
+  f.writeAsStringSync(text);
+  stdout.writeln('  android: release signing from key.properties (if present)');
   return true;
 }
 

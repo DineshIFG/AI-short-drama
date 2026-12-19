@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/billing/pro_store.dart';
+import '../pro/paywall_page.dart';
+import '../session/session_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/series.dart';
 import '../../domain/repositories/studio_repository.dart';
@@ -26,6 +29,11 @@ class _SeriesListView extends StatelessWidget {
 
   Future<void> _newSeries(BuildContext context) async {
     final cubit = context.read<SeriesListCubit>();
+    final phone = context.read<SessionCubit>().state.isPhone;
+    if (phone && cubit.state.series.length >= FreeLimits.series) {
+      final ok = await requirePro(context, 'The free version makes ${FreeLimits.series} series. Go Pro for unlimited series.');
+      if (!ok || !context.mounted) return;
+    }
     final request = await showNewSeriesSheet(context);
     if (request != null) await cubit.createSeries(request);
   }
@@ -53,7 +61,7 @@ class _SeriesListView extends StatelessWidget {
             title: const Row(children: [
               LogoMark(size: 34),
               SizedBox(width: 10),
-              GradientText('AI Short Drama', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              GradientText('ScenaAI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             ]),
             actions: [
               IconButton(

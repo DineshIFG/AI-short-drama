@@ -3,3 +3,8 @@ output/
 .env
 .studio-token
 *.log
+
+# Play upload key (never commit)
+*.jks
+*.keystore
+mobile_app/android/key.properties

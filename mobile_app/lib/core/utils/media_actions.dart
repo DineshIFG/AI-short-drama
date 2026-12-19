@@ -82,7 +82,7 @@ class MediaActions {
     try {
       if (!await _ensureGalleryAccess()) throw Exception('Photos access was not allowed');
       final file = await _download(relativeUrl, '$name${_ext(relativeUrl, '.mp4')}');
-      await Gal.putVideo(file.path, album: 'AI Short Drama');
+      await Gal.putVideo(file.path, album: 'ScenaAI');
       if (context.mounted) showSnack(context, 'Saved to Photos');
     } catch (e) {
       if (context.mounted) showSnack(context, 'Could not save: $e', error: true);
@@ -96,7 +96,7 @@ class MediaActions {
       for (final url in relativeUrls) {
         i++;
         final file = await _download(url, '${name}_$i${_ext(url, '.png')}');
-        await Gal.putImage(file.path, album: 'AI Short Drama');
+        await Gal.putImage(file.path, album: 'ScenaAI');
       }
       if (context.mounted) {
         showSnack(context, relativeUrls.length == 1 ? 'Image saved to Photos' : '${relativeUrls.length} images saved to Photos');

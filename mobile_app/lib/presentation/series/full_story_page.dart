@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../pro/paywall_page.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/media_actions.dart';
 import '../../domain/entities/episode.dart';
@@ -124,7 +125,8 @@ class _FullStoryViewState extends State<_FullStoryView> {
     super.dispose();
   }
 
-  void _make(FullStoryCubit cubit) {
+  Future<void> _make(FullStoryCubit cubit) async {
+    if (!await requirePro(context, 'The full-story video and the 16:9 YouTube version are Pro features.')) return;
     final ids = [for (final e in _rendered) if (_selected.contains(e.id)) e.id];
     cubit.make(ids, title: _title.text.trim(), vertical: _vertical, landscape: _landscape);
   }

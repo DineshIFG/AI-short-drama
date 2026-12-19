@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'core/billing/pro_store.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/connection_store.dart';
 import 'core/storage/credit_store.dart';
@@ -20,6 +21,7 @@ class AiShortDramaApp extends StatefulWidget {
   final ConnectionStore store;
   final CreditStore credits;
   final PhoneSettings settings;
+  final ProStore pro;
   final ApiClient api;
   final LocalStudioRepository local;
 
@@ -28,6 +30,7 @@ class AiShortDramaApp extends StatefulWidget {
     required this.store,
     required this.credits,
     required this.settings,
+    required this.pro,
     required this.api,
     required this.local,
   });
@@ -49,6 +52,7 @@ class _AiShortDramaAppState extends State<AiShortDramaApp> {
         RepositoryProvider<MediaActions>.value(value: MediaActions(widget.api)),
         RepositoryProvider<CreditStore>.value(value: widget.credits),
         RepositoryProvider<PhoneSettings>.value(value: widget.settings),
+        RepositoryProvider<ProStore>.value(value: widget.pro),
       ],
       child: BlocProvider(
         create: (_) => SessionCubit(
@@ -60,7 +64,7 @@ class _AiShortDramaAppState extends State<AiShortDramaApp> {
           local: widget.local,
         ),
         child: MaterialApp(
-          title: 'AI Short Drama',
+          title: 'ScenaAI',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.dark,
           darkTheme: AppTheme.dark,

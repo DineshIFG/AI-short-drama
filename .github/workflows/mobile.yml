@@ -1,9 +1,11 @@
-# Builds the phone app in the cloud:
-#   - AI-Short-Drama.ipa  -> iPhone, install with Sideloadly (it signs the app with your Apple ID)
-#   - app-release.apk     -> Android, install directly
-#   - app-release.aab     -> Google Play upload only (cannot be installed directly)
+# Builds the phone app (ScenaAI) in the cloud:
+#   - ScenaAI-owner.ipa  -> your iPhone, install with Sideloadly. Owner build: Pro always on.
+#   - ScenaAI-owner.apk  -> your Android phone. Owner build: Pro always on.
+#   - ScenaAI-play.aab   -> Google Play upload (free version + Pro subscriptions).
+#     Signed with your upload key when the repo secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#     ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD are set (Settings > Secrets and variables > Actions).
 # Runs on every push to main that changes the app (or by hand: Actions > Build mobile app > Run workflow).
-# Every successful build is published as a GitHub Release "AI Short Drama 1.0.<run>" with the three files,
+# Every successful build is published as a GitHub Release "ScenaAI 1.0.<run>" with the three files,
 # so you can download the IPA / APK straight from the Releases page on your phone or PC.
 name: Build mobile app
 
@@ -45,16 +47,32 @@ jobs:
       - name: Analyze (errors only)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
-      - name: Build APK and AAB
+      - name: Play upload key (only when the secrets are set)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release
-          flutter build appbundle --release
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PW" "$KEY_PW" "$KEY_ALIAS" > android/key.properties
+            echo "Signing with the Play upload key"
+          else
+            echo "::warning::No upload key secrets: the AAB is debug-signed and Google Play will reject it."
+          fi
+      - name: Build owner APK and Play AAB
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --dart-define=SCENA_OWNER=true
+          cp build/app/outputs/flutter-apk/app-release.apk ScenaAI-owner.apk
+          flutter build appbundle --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+          cp build/app/outputs/bundle/release/app-release.aab ScenaAI-play.aab
       - uses: actions/upload-artifact@v4
         with:
           name: android
           path: |
-            mobile_app/build/app/outputs/flutter-apk/app-release.apk
-            mobile_app/build/app/outputs/bundle/release/app-release.aab
+            mobile_app/ScenaAI-owner.apk
+            mobile_app/ScenaAI-play.aab
 
   ios:
     runs-on: macos-latest
@@ -78,16 +96,16 @@ jobs:
       - name: Pods (only if a plugin still uses CocoaPods; Flutter uses Swift Package Manager by default)
         run: if [ -f ios/Podfile ]; then cd ios && pod install --repo-update; fi
       - name: Build (unsigned; Sideloadly signs it)
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --dart-define=SCENA_OWNER=true
       - name: Package IPA
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qr AI-Short-Drama.ipa Payload
+          zip -qr ScenaAI-owner.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: mobile_app/AI-Short-Drama.ipa
+          path: mobile_app/ScenaAI-owner.ipa
 
   release:
     needs: [android, ios]
@@ -105,13 +123,13 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: AI Short Drama 1.0.${{ github.run_number }}
+          name: ScenaAI 1.0.${{ github.run_number }}
           make_latest: true
           body: |
-            - **AI-Short-Drama.ipa** - iPhone: install with Sideloadly (sign in with your Apple ID).
-            - **app-release.apk** - Android: open it on the phone to install.
-            - **app-release.aab** - only for uploading to Google Play.
+            - **ScenaAI-owner.ipa** - your iPhone (Sideloadly). Owner build: Pro is always on.
+            - **ScenaAI-owner.apk** - your Android phone. Owner build: Pro is always on.
+            - **ScenaAI-play.aab** - upload to Google Play (free version + Pro subscriptions).
           files: |
-            dist/**/AI-Short-Drama.ipa
-            dist/**/app-release.apk
-            dist/**/app-release.aab
+            dist/**/ScenaAI-owner.ipa
+            dist/**/ScenaAI-owner.apk
+            dist/**/ScenaAI-play.aab

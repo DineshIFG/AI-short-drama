@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/billing/pro_store.dart';
+import '../pro/paywall_page.dart';
+import '../session/session_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/media_actions.dart';
@@ -40,6 +43,10 @@ class _SeriesDetailView extends StatelessWidget {
 
   Future<void> _newEpisode(BuildContext context, SeriesDetail series) async {
     final cubit = context.read<SeriesDetailCubit>();
+    if (context.read<SessionCubit>().state.isPhone && series.episodes.length >= FreeLimits.episodesPerSeries) {
+      final ok = await requirePro(context, 'The free version makes ${FreeLimits.episodesPerSeries} episodes per series. Go Pro to keep the story going.');
+      if (!ok || !context.mounted) return;
+    }
     final result = await showModalBottomSheet<(String, int)>(
       context: context,
       isScrollControlled: true,

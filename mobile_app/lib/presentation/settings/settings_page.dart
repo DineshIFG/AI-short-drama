@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/billing/pro_store.dart';
 import '../../core/storage/credit_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/media_actions.dart';
 import '../common/widgets.dart';
+import '../pro/paywall_page.dart';
 import '../session/connect_page.dart';
 import '../session/session_cubit.dart';
 
@@ -28,13 +30,15 @@ class SettingsPage extends StatelessWidget {
                   const SizedBox(width: 14),
                   const Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      GradientText('AI Short Drama', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                      GradientText('ScenaAI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                       SizedBox(height: 2),
                       Text('Version 1.0.0', style: TextStyle(color: AppColors.textMuted)),
                     ]),
                   ),
                 ]),
               ),
+              const SectionTitle('ScenaAI Pro'),
+              const _ProCard(),
               SectionTitle(state.isPhone ? 'Studio: this phone' : 'Studio: your PC'),
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -130,6 +134,42 @@ class SettingsPage extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ProCard extends StatelessWidget {
+  const _ProCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final pro = context.read<ProStore>();
+    return ListenableBuilder(
+      listenable: pro,
+      builder: (context, _) => Panel(
+        borderGradient: pro.isPro ? null : AppColors.brandGradient,
+        onTap: () => openPaywall(context),
+        child: Row(children: [
+          Icon(pro.isPro ? Icons.workspace_premium_rounded : Icons.lock_open_rounded, color: AppColors.orange),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                pro.isOwner ? 'Owner account (Pro)' : (pro.isPro ? 'Pro is active' : 'Free version'),
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                pro.isPro
+                    ? 'Unlimited series, no watermark, full-story videos.'
+                    : '${FreeLimits.series} series, ${FreeLimits.episodesPerSeries} episodes, watermark. Tap to go Pro.',
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+              ),
+            ]),
+          ),
+          const Icon(Icons.chevron_right_rounded),
+        ]),
       ),
     );
   }

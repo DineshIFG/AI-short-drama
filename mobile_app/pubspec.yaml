@@ -1,5 +1,5 @@
 name: ai_short_drama
-description: AI Short Drama - make AI drama episodes for TikTok, YouTube Shorts and Reels from your phone.
+description: ScenaAI - make AI drama episodes for TikTok, YouTube Shorts and Reels from your phone.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -21,8 +21,9 @@ dependencies:
   mobile_scanner: ^7.0.0
   gal: ^2.3.1
   path_provider: ^2.1.4
-  ffmpeg_kit_flutter_new: ^4.6.0
+  ffmpeg_kit_flutter_new_full: ^2.5.1
   flutter_secure_storage: ^10.3.1
+  in_app_purchase: ^3.2.3
 
 dev_dependencies:
   flutter_test:

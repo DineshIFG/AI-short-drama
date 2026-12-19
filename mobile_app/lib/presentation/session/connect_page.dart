@@ -58,7 +58,7 @@ class _ConnectPageState extends State<ConnectPage> {
     if (raw == null || !mounted) return;
     final c = ServerConnection.tryParse(raw);
     if (c == null) {
-      showSnack(context, 'That QR code is not from the AI Short Drama studio', error: true);
+      showSnack(context, 'That QR code is not from the ScenaAI studio', error: true);
       return;
     }
     await _connect(c);
@@ -87,7 +87,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 const Center(child: LogoMark(size: 150)),
                 const SizedBox(height: 20),
                 const Center(
-                  child: GradientText('AI Short Drama', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+                  child: GradientText('ScenaAI', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
                 ),
                 const SizedBox(height: 8),
                 const Text(

@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit_config.dart';
-import 'package:ffmpeg_kit_flutter_new/ffprobe_kit.dart';
-import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_full/ffmpeg_kit_config.dart';
+import 'package:ffmpeg_kit_flutter_new_full/ffprobe_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_full/return_code.dart';
 import 'package:flutter/services.dart';
 
 import 'engine/shot_prompts.dart' show cleanSpeechText;
@@ -46,6 +46,33 @@ class PhoneRenderer {
     return dir.path;
   }
 
+  /// Shots are joined with `-c copy`, so every segment uses one codec that every build has (LGPL build: no x264).
+  static const _segCodec = ['-c:v', 'mpeg4', '-q:v', '2', '-pix_fmt', 'yuv420p'];
+
+  /// H.264 from the phone's own hardware encoder; MPEG-4 if that fails.
+  static List<List<String>> get _finalCodecs => [
+        if (Platform.isAndroid) ['-c:v', 'h264_mediacodec', '-b:v', '6M', '-pix_fmt', 'yuv420p'],
+        if (Platform.isIOS) ['-c:v', 'h264_videotoolbox', '-b:v', '6M', '-pix_fmt', 'yuv420p', '-allow_sw', '1'],
+        ['-c:v', 'mpeg4', '-q:v', '2', '-pix_fmt', 'yuv420p'],
+      ];
+  List<String>? _workingCodec;
+
+  /// Runs an encode, trying the H.264 hardware encoder first. [build] gets the video codec arguments.
+  Future<void> _encode(List<String> Function(List<String> codec) build) async {
+    final options = [if (_workingCodec != null) _workingCodec!, ..._finalCodecs.where((c) => c != _workingCodec)];
+    Object? lastError;
+    for (final codec in options) {
+      try {
+        await _run(build(codec));
+        _workingCodec = codec;
+        return;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError ?? Exception('ffmpeg failed');
+  }
+
   Future<void> _run(List<String> args) async {
     final session = await FFmpegKit.executeWithArguments(['-hide_banner', '-y', ...args]);
     final rc = await session.getReturnCode();
@@ -72,6 +99,7 @@ class PhoneRenderer {
     String? musicPath,
     bool captions = true,
     bool clipAudio = true,
+    bool watermark = false,
     required void Function(String) log,
   }) async {
     if (work.existsSync()) work.deleteSync(recursive: true);
@@ -85,7 +113,7 @@ class PhoneRenderer {
       final seg = '${work.path}/seg_$i.mp4';
       double dur;
       const vNorm = 'scale=$w:$h:force_original_aspect_ratio=increase,crop=$w:$h,fps=$fps,setsar=1,format=yuv420p';
-      const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2'];
+      const encode = [..._segCodec, '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2'];
       if (s.clipPath != null) {
         final p = await probe(s.clipPath!);
         dur = math.min(p.duration ?? s.plannedSeconds, 15.0);
@@ -152,27 +180,33 @@ class PhoneRenderer {
 
     final srt = File('${work.path}/captions.srt')..writeAsStringSync(_srt(cues));
     final useSubs = captions && cues.isNotEmpty;
-    final fontDir = useSubs ? await _fonts(work) : null;
+    final fontDir = (useSubs || watermark) ? await _fonts(work) : null;
     log('Final mix${useSubs ? ' + captions' : ''}${musicPath != null ? ' + music' : ''}...');
     const style = 'FontName=Inter,FontSize=13,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=70';
-    final video = useSubs ? "[0:v]subtitles=${srt.path}:fontsdir=$fontDir:force_style='$style'[v]" : '[0:v]null[v]';
+    final filters = <String>[
+      if (useSubs) "subtitles=${srt.path}:fontsdir=$fontDir:force_style='$style'",
+      if (watermark)
+        "drawtext=fontfile=$fontDir/Inter_700Bold.ttf:text='Made with ScenaAI':fontcolor=white@0.8:fontsize=26:"
+            'box=1:boxcolor=black@0.35:boxborderw=10:x=w-tw-28:y=72',
+    ];
+    final video = '[0:v]${filters.isEmpty ? 'null' : filters.join(',')}[v]';
     final audio = musicPath != null
         ? "[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.08,atrim=0:${t.toStringAsFixed(3)},"
             "afade=t=out:st=${math.max(0, t - 1.5).toStringAsFixed(3)}:d=1.5[mus];"
             '[0:a][mus]amix=inputs=2:normalize=0:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]'
         : '[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]';
     final tmpOut = '${work.path}/final.mp4';
-    await _run([
-      '-i', joined,
-      if (musicPath != null) ...['-stream_loop', '-1', '-i', musicPath],
-      '-filter_complex', '$video;$audio',
-      '-map', '[v]', '-map', '[a]',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '192k',
-      '-t', t.toStringAsFixed(3),
-      '-movflags', '+faststart',
-      tmpOut,
-    ]);
+    await _encode((codec) => [
+          '-i', joined,
+          if (musicPath != null) ...['-stream_loop', '-1', '-i', musicPath],
+          '-filter_complex', '$video;$audio',
+          '-map', '[v]', '-map', '[a]',
+          ...codec,
+          '-c:a', 'aac', '-b:a', '192k',
+          '-t', t.toStringAsFixed(3),
+          '-movflags', '+faststart',
+          tmpOut,
+        ]);
     File(tmpOut).copySync(outFile.path);
     srt.copySync('${outFile.parent.path}/captions.srt');
     work.deleteSync(recursive: true);
@@ -197,29 +231,29 @@ class PhoneRenderer {
             '[$i:a]aresample=48000,aformat=channel_layouts=stereo[a$i]'
     ].join(';');
     final concat = '${[for (var i = 0; i < finals.length; i++) '[v$i][a$i]'].join()}concat=n=${finals.length}:v=1:a=1[v][a]';
-    await _run([
-      for (final f in finals) ...['-i', f],
-      '-filter_complex', '$norm;$concat',
-      '-map', '[v]', '-map', '[a]',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
-      v.path,
-    ]);
+    await _encode((codec) => [
+          for (final f in finals) ...['-i', f],
+          '-filter_complex', '$norm;$concat',
+          '-map', '[v]', '-map', '[a]',
+          ...codec,
+          '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
+          v.path,
+        ]);
     final out = <File>[];
     if (vertical) out.add(v);
     if (landscape) {
       log('Making the 16:9 version for YouTube...');
       final l = File('${outDir.path}/$baseName-landscape.mp4');
-      await _run([
-        '-i', v.path,
-        '-filter_complex',
-        '[0:v]split[a][b];[a]scale=320:180:force_original_aspect_ratio=increase,crop=320:180,boxblur=10:2,eq=brightness=-0.12,scale=1280:720[bg];'
-            '[b]scale=-2:720[fg];[bg][fg]overlay=(W-w)/2:0,setsar=1[v]',
-        '-map', '[v]', '-map', '0:a',
-        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p',
-        '-c:a', 'copy', '-movflags', '+faststart',
-        l.path,
-      ]);
+      await _encode((codec) => [
+            '-i', v.path,
+            '-filter_complex',
+            '[0:v]split[a][b];[a]scale=320:180:force_original_aspect_ratio=increase,crop=320:180,boxblur=10:2,eq=brightness=-0.12,scale=1280:720[bg];'
+                '[b]scale=-2:720[fg];[bg][fg]overlay=(W-w)/2:0,setsar=1[v]',
+            '-map', '[v]', '-map', '0:a',
+            ...codec,
+            '-c:a', 'copy', '-movflags', '+faststart',
+            l.path,
+          ]);
       out.add(l);
     }
     if (!vertical) v.deleteSync();

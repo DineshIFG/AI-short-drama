@@ -20,11 +20,13 @@ import 'phone_renderer.dart';
 class LocalStudioRepository implements StudioRepository {
   final LocalStore store;
   final Future<String?> Function() geminiKey;
+  final bool Function() isPro; // free version: "Made with ScenaAI" watermark
   final List<String> Function() geminiModels;
   final LocalJobs _jobs = LocalJobs();
   final PhoneRenderer _renderer = PhoneRenderer();
 
-  LocalStudioRepository({required this.store, required this.geminiKey, required this.geminiModels});
+  LocalStudioRepository({required this.store, required this.geminiKey, required this.geminiModels, bool Function()? isPro})
+      : isPro = isPro ?? (() => false);
 
   static const _views = ['front', 'three_quarter', 'profile'];
 
@@ -255,7 +257,7 @@ class LocalStudioRepository implements StudioRepository {
 
   @override
   Future<ServerInfo> health() async =>
-      ServerInfo(name: 'AI Short Drama (phone)', host: 'This phone', provider: 'gemini', model: geminiModels().first);
+      ServerInfo(name: 'ScenaAI (phone)', host: 'This phone', provider: 'gemini', model: geminiModels().first);
 
   @override
   Future<List<SeriesSummary>> listSeries() async {
@@ -551,6 +553,7 @@ class LocalStudioRepository implements StudioRepository {
           musicPath: music,
           captions: captions,
           clipAudio: clipAudio,
+          watermark: !isPro(),
           log: log,
         );
         final epFile = File('${ep.dir.path}/episode.json');
