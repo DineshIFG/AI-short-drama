@@ -163,11 +163,13 @@ bool _androidSigning() {
   var text = f.readAsStringSync();
   const marker = '// scenaai: release signing';
   if (text.contains(marker)) return true;
+  // Imports go at the top of a .kts file (inside the script `java` means the Gradle java extension).
+  text = 'import java.io.FileInputStream\nimport java.util.Properties\n\n$text';
   text = text.replaceFirst('android {', '''$marker
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
 android {
