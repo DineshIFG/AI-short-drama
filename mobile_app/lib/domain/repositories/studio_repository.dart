@@ -42,6 +42,9 @@ abstract class StudioRepository {
   Future<PublishKit?> getPublishKit(String seriesId, String episodeId);
   Future<Job> createPublishKit(String seriesId, String episodeId);
 
+  /// The AI's idea for the next episode, as a premise the user can edit.
+  Future<String> suggestEpisodeIdea(String seriesId);
+
   Future<EpisodeDetail> updateShot(
     String seriesId,
     String episodeId,

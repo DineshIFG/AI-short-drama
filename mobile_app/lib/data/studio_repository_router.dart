@@ -38,6 +38,8 @@ class StudioRepositoryRouter implements StudioRepository {
   @override
   Future<EpisodeDetail> freeSpace(String seriesId, String episodeId) => active.freeSpace(seriesId, episodeId);
   @override
+  Future<String> suggestEpisodeIdea(String seriesId) => active.suggestEpisodeIdea(seriesId);
+  @override
   Future<PublishKit?> getPublishKit(String seriesId, String episodeId) => active.getPublishKit(seriesId, episodeId);
   @override
   Future<Job> createPublishKit(String seriesId, String episodeId) => active.createPublishKit(seriesId, episodeId);

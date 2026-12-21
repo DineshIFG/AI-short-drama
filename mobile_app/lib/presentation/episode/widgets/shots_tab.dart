@@ -7,6 +7,7 @@ import '../../../domain/entities/episode.dart';
 import '../../common/credit_budget.dart';
 import '../../common/widgets.dart';
 import '../episode_cubit.dart';
+import '../prompt_queue_page.dart';
 import '../shot_page.dart';
 
 class ShotsTab extends StatelessWidget {
@@ -65,6 +66,33 @@ class ShotsTab extends StatelessWidget {
             if (next != -1) const Icon(Icons.chevron_right_rounded),
           ]),
         ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: () {
+                final cubit = context.read<EpisodeCubit>();
+                Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(value: cubit, child: const PromptQueuePage()),
+                ));
+              },
+              icon: const Icon(Icons.queue_play_next_rounded, size: 18),
+              label: const Text('Prompt queue'),
+            ),
+          ),
+          if (d.isAiVideo) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: state.isBusy('bulk') ? null : () => context.read<EpisodeCubit>().addClipsInOrder(),
+                icon: state.isBusy('bulk')
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.video_library_rounded, size: 18),
+                label: const Text('Add clips'),
+              ),
+            ),
+          ],
+        ]),
         const SizedBox(height: 14),
         for (var i = 0; i < d.shots.length; i++) ...[
           _ShotTile(shot: d.shots[i], aiVideo: d.isAiVideo, busy: state.isBusy('${d.shots[i].id}:video') || state.isBusy('${d.shots[i].id}:image'), onTap: () => _open(context, i)),

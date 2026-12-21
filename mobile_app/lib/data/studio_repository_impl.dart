@@ -69,6 +69,10 @@ class StudioRepositoryImpl implements StudioRepository {
   Future<void> deleteEpisode(String seriesId, String episodeId) => _api.delete(_ep(seriesId, episodeId));
 
   @override
+  Future<String> suggestEpisodeIdea(String seriesId) async =>
+      throw const ApiException('Auto idea works in phone mode for now. Type the premise here, or switch to phone mode in Settings.');
+
+  @override
   Future<PublishKit?> getPublishKit(String seriesId, String episodeId) async => null;
 
   @override

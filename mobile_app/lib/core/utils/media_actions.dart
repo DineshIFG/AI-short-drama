@@ -25,6 +25,13 @@ Future<String?> pickImageFromGallery() async => (await _picker.pickImage(source:
 
 Future<String?> pickVideoFromGallery() async => (await _picker.pickVideo(source: ImageSource.gallery))?.path;
 
+/// Several clips at once, in the order they were tapped in the picker.
+Future<List<String>> pickVideosFromGallery() async {
+  final files = await _picker.pickMultipleMedia();
+  final video = RegExp(r'\.(mp4|mov|m4v|3gp|webm|mkv)$', caseSensitive: false);
+  return files.map((f) => f.path).where(video.hasMatch).toList();
+}
+
 Future<String?> pickAudioFile() async {
   final result = await FilePicker.platform.pickFiles(type: FileType.audio);
   return result?.files.single.path;

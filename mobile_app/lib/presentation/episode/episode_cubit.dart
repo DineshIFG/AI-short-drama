@@ -114,6 +114,44 @@ class EpisodeCubit extends Cubit<EpisodeState> {
     if (ok && media == ShotMedia.video && isAiVideo && credits > 0) await _credits?.addUsed(credits);
   }
 
+  /// Fills the shots that have no clip yet, in shot order, with the clips picked (in tap order).
+  Future<void> addClipsInOrder() async {
+    final d = state.detail;
+    if (d == null) return;
+    final targets = d.shots.where((s) => !s.hasVideo).toList();
+    if (targets.isEmpty) {
+      emit(state.copyWith(message: 'Every shot already has a clip. Open a shot to replace its clip.'));
+      return;
+    }
+    final paths = await pickVideosFromGallery();
+    if (paths.isEmpty) return;
+    final n = paths.length < targets.length ? paths.length : targets.length;
+    emit(state.copyWith(busy: {...state.busy, 'bulk'}));
+    var added = 0;
+    String? error;
+    for (var i = 0; i < n; i++) {
+      final shot = targets[i];
+      emit(state.copyWith(busy: {...state.busy, '${shot.id}:video'}));
+      try {
+        final detail = await _repo.uploadShotMedia(seriesId, episodeId, shot.id, ShotMedia.video, paths[i]);
+        added++;
+        emit(state.copyWith(detail: detail, busy: {...state.busy}..remove('${shot.id}:video')));
+        if (detail.isAiVideo && shot.flow.credits > 0) await _credits?.addUsed(shot.flow.credits);
+      } catch (e) {
+        error = '${shot.id}: $e';
+        emit(state.copyWith(busy: {...state.busy}..remove('${shot.id}:video')));
+        break;
+      }
+    }
+    final parts = <String>[
+      if (added > 0) 'Added $added clip${added == 1 ? '' : 's'} (${targets.first.id} to ${targets[added - 1].id})',
+      if (paths.length > n) '${paths.length - n} extra ignored',
+      if (targets.length > added && error == null) '${targets.length - added} shot${targets.length - added == 1 ? '' : 's'} still need a clip',
+      if (error != null) error,
+    ];
+    emit(state.copyWith(busy: {...state.busy}..remove('bulk'), message: parts.join(' · '), messageIsError: error != null));
+  }
+
   Future<void> deleteShotMedia(String shotId, ShotMedia media) => _act(
         '$shotId:${media.name}',
         () => _repo.deleteShotMedia(seriesId, episodeId, shotId, media),

@@ -577,6 +577,30 @@ class LocalStudioRepository implements StudioRepository {
     );
   }
 
+  // ---------------------------------------------------------------- auto idea
+
+  @override
+  Future<String> suggestEpisodeIdea(String seriesId) async {
+    final series = _series(seriesId);
+    final previous = store.episodeDirs(seriesId).map((d) => store.readJson(File('${d.path}/episode.json'))).toList()
+      ..sort((a, b) => intOf(a['number']).compareTo(intOf(b['number'])));
+    final llm = await _llm((_) {});
+    final idea = await runStage(
+      llm: llm,
+      stage: 'idea',
+      log: (_) {},
+      maxRepairs: 1,
+      prompt: episodeIdeaPrompt(series: series, previousEpisodes: previous),
+      check: (raw) {
+        final p = str(raw['premise']).trim();
+        return p.length < 20
+            ? CheckResult(const ['"premise" must be 3-6 sentences'], const [])
+            : CheckResult(const [], const [], {'premise': p});
+      },
+    );
+    return str(idea['premise']);
+  }
+
   // ---------------------------------------------------------------- post kit
 
   @override

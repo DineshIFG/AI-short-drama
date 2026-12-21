@@ -256,3 +256,26 @@ Return JSON exactly in this shape:
   "rules": ["..."],
   "narrator_voice": "am_michael"
 }''';
+
+/// One idea for the next episode, written as the premise the user would type.
+String episodeIdeaPrompt({required JsonMap series, required List<JsonMap> previousEpisodes}) {
+  final f = _format(series);
+  final lesson = f['ending'] == 'lesson';
+  final recent = previousEpisodes.length > 8 ? previousEpisodes.sublist(previousEpisodes.length - 8) : previousEpisodes;
+  final previous = recent.isEmpty
+      ? 'None - this will be the first episode.'
+      : recent.map((e) => 'Episode ${e['number']} "${e['title']}": ${e['logline']} | Ended on: ${e['cliffhanger']}').join('\n');
+  return '''SERIES BIBLE:
+${_bible(series)}
+
+EPISODES SO FAR:
+$previous
+
+Invent the premise of the NEXT episode (${intOf(f['target_duration_s'], 60)} seconds).
+- ${recent.isEmpty ? 'Introduce the main characters and the world with a strong first hook.' : 'Continue directly from how the last episode ended; do not repeat a plot that was already used.'}
+- Use the existing characters by name. One clear goal, one problem, one turn.
+- ${lesson ? 'Kids story: gentle conflict, a simple lesson (sharing, kindness, honesty, trying again...) and a happy ending.' : 'End on a moment that makes viewers need the next episode.'}
+- 3 to 6 sentences, plain words, written as instructions to a screenwriter (what happens, in order, and how it ends).
+
+Reply with JSON only: {"premise": "..."}''';
+}

@@ -368,12 +368,26 @@ class _NewEpisodeSheet extends StatefulWidget {
 
 class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
   final _premise = TextEditingController();
+  bool _thinking = false;
   late double _seconds = widget.series.targetSeconds.toDouble().clamp(30, 300).toDouble();
 
   @override
   void dispose() {
     _premise.dispose();
     super.dispose();
+  }
+
+  Future<void> _autoIdea() async {
+    setState(() => _thinking = true);
+    try {
+      final idea = await context.read<StudioRepository>().suggestEpisodeIdea(widget.series.id);
+      if (!mounted) return;
+      _premise.text = idea;
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _thinking = false);
+    }
   }
 
   @override
@@ -395,7 +409,6 @@ class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _premise,
-            autofocus: true,
             minLines: 3,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
@@ -403,6 +416,17 @@ class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
             decoration: fieldDecoration(
               label: 'Premise',
               hint: 'e.g. ${s.characters.isNotEmpty ? s.characters.first.name : 'She'} finds out the deal was fake',
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _thinking ? null : _autoIdea,
+              icon: _thinking
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.lightbulb_outline_rounded, size: 18),
+              label: Text(_thinking ? 'Thinking...' : (_premise.text.trim().isEmpty ? 'Auto idea' : 'Another idea')),
             ),
           ),
           const SectionTitle('Length'),
@@ -426,7 +450,7 @@ class _NewEpisodeSheetState extends State<_NewEpisodeSheet> {
             onPressed: valid ? () => Navigator.pop(context, (_premise.text.trim(), _seconds.round())) : null,
           ),
           const SizedBox(height: 8),
-          const Text('Takes about 1-2 minutes. You can leave this screen; it keeps going on your PC.',
+          const Text('Takes about 1-2 minutes. You can leave this screen; it keeps going in the background.',
               textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
         ]),
       ),
